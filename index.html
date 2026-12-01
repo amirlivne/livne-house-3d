@@ -18,6 +18,7 @@
 <body>
   <div id="viewport-root">
     <canvas id="scene-canvas"></canvas>
+    <div id="measure-labels-layer" aria-hidden="false"></div>
   </div>
 
   <!-- Main HUD Overlay -->
@@ -39,6 +40,7 @@
           <button class="fp-sub-btn active" id="btn-fp-walk" title="Walk Mode — Gravity ON (Tab)">Walk</button>
           <button class="fp-sub-btn" id="btn-fp-fly" title="Fly Mode — Free 3D Flight (Tab)">Fly</button>
         </div>
+        <button class="pill-btn" id="btn-measure" title="3D Distance Measure Tool (M)">Measure</button>
         <button class="pill-btn" id="btn-reset-view" title="Reset Camera View (R)">Reset</button>
         <button class="pill-btn icon-only" id="btn-toggle-panel" title="Toggle Controls Panel (H)">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -237,6 +239,14 @@
     <div class="walk-reticle" id="walk-reticle" aria-hidden="true"></div>
     <div class="fp-hud-banner hidden" id="fp-hud-banner" role="status" aria-live="polite">
       Click canvas to look · Arrows / WASD move · Tab Walk/Fly · Scroll speed
+    </div>
+
+    <!-- Compact 3D Distance Measurement HUD Pill -->
+    <div class="measure-hud-banner hidden" id="measure-hud-banner" role="status" aria-live="polite">
+      <span class="measure-status-dot"></span>
+      <span id="measure-hud-text">Measure · Click Point 1 (Shift locks axis · Esc exit)</span>
+      <button class="measure-banner-btn hidden" id="btn-measure-clear" title="Clear all measurements">Clear</button>
+      <button class="measure-banner-btn primary" id="btn-measure-done" title="Exit Measure mode (Esc)">Done</button>
     </div>
 
     <!-- Subtle Transient Toast Notification -->

@@ -24,6 +24,7 @@ export class CameraController {
     this.fpSubmode = 'walk';       // 'walk' (gravity ON) | 'fly' (free 3D flight)
     this.fpSpeed = 4.0;            // m/s (adjustable via mouse wheel 1..35 m/s)
     this.pointerLocked = false;
+    this.measureMode = false;
 
     this.worldBounds = { minX: -10, maxX: 10, minZ: -7.5, maxZ: 7.5 };
     this.viewportWidth = domElement.clientWidth || window.innerWidth;
@@ -244,6 +245,15 @@ export class CameraController {
     }
 
     this.onCameraChange();
+  }
+
+  setMeasureMode(active) {
+    this.measureMode = Boolean(active);
+    if (this.measureMode) {
+      this._exitPointerLock();
+      this._resetHoverLook();
+      this._draggingWalk = false;
+    }
   }
 
   _resetHoverLook() {
@@ -629,7 +639,7 @@ export class CameraController {
         return;
       }
 
-      if (this.navMode === 'walk' && e.button === 0) {
+      if (this.navMode === 'walk' && e.button === 0 && !this.measureMode) {
         this._tween = null;
         this._draggingWalk = true;
         this._dragMovedPx = 0;
@@ -644,6 +654,7 @@ export class CameraController {
       }
       if (e.button === 0) {
         const wasQuickClickOnCanvas =
+          !this.measureMode &&
           this._draggingWalk &&
           this._dragMovedPx < 5 &&
           this.navMode === 'walk' &&
@@ -709,8 +720,8 @@ export class CameraController {
         return;
       }
 
-      // Buttonless free-look whenever cursor moves over the 3D canvas (resets cleanly on HUD hover)
-      if (e.target !== this.domElement) {
+      // Buttonless free-look whenever cursor moves over the 3D canvas (paused during Measure mode & HUD hover)
+      if (this.measureMode || e.target !== this.domElement) {
         this._resetHoverLook();
         return;
       }

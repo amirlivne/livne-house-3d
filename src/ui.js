@@ -23,6 +23,7 @@ export class HudController {
       fpSubmodeGroup: document.getElementById('fp-submode-group'),
       btnFpWalk: document.getElementById('btn-fp-walk'),
       btnFpFly: document.getElementById('btn-fp-fly'),
+      btnMeasure: document.getElementById('btn-measure'),
       btnResetView: document.getElementById('btn-reset-view'),
       btnTogglePanel: document.getElementById('btn-toggle-panel'),
       controlPanel: document.getElementById('control-panel'),
@@ -79,6 +80,10 @@ export class HudController {
       controlsHint: document.getElementById('controls-hint'),
       walkReticle: document.getElementById('walk-reticle'),
       fpHudBanner: document.getElementById('fp-hud-banner'),
+      measureHudBanner: document.getElementById('measure-hud-banner'),
+      measureHudText: document.getElementById('measure-hud-text'),
+      btnMeasureClear: document.getElementById('btn-measure-clear'),
+      btnMeasureDone: document.getElementById('btn-measure-done'),
       hudToast: document.getElementById('hud-toast'),
 
       minimapCard: document.getElementById('minimap-card'),
@@ -176,12 +181,36 @@ export class HudController {
     this.els.btnFpWalk?.classList.toggle('active', state.fpSubmode !== 'fly');
     this.els.btnFpFly?.classList.toggle('active', state.fpSubmode === 'fly');
 
-    const showFpOverlay = isFp && state.viewMode === 'perspective' && state.hudVisible;
+    const showFpOverlay = isFp && state.viewMode === 'perspective' && state.hudVisible && !state.measureMode;
     this.els.walkReticle.classList.toggle('visible', showFpOverlay);
     this.els.walkReticle.classList.toggle('locked', showFpOverlay && Boolean(state.pointerLocked));
 
+    // Measure tool HUD state
+    const mBanner = this.app.getMeasureBannerState ? this.app.getMeasureBannerState() : { active: false, count: 0 };
+    this.els.btnMeasure?.classList.toggle('measure-active', Boolean(mBanner.active));
+    const showMeasureBanner = Boolean(state.hudVisible && (mBanner.active || mBanner.count > 0));
+
+    if (this.els.measureHudBanner) {
+      this.els.measureHudBanner.classList.toggle('hidden', !showMeasureBanner);
+      if (this.els.measureHudText) {
+        if (mBanner.active && mBanner.hasPending) {
+          const dist = Number(mBanner.liveDistanceM || 0);
+          const axisHint = mBanner.snapAxis ? ` [${mBanner.snapAxis}]` : '';
+          this.els.measureHudText.textContent = `Click Point 2 · Live: ${dist.toFixed(2)} m (${Math.round(dist * 100)} cm)${axisHint}`;
+        } else if (mBanner.active) {
+          this.els.measureHudText.textContent = 'Measure · Click Point 1 (Shift locks axis · Esc exit)';
+        } else {
+          this.els.measureHudText.textContent = `${mBanner.count} measurement${mBanner.count === 1 ? '' : 's'}`;
+        }
+      }
+      this.els.btnMeasureClear?.classList.toggle('hidden', mBanner.count === 0);
+      if (this.els.btnMeasureDone) {
+        this.els.btnMeasureDone.classList.toggle('hidden', !mBanner.active);
+      }
+    }
+
     if (this.els.fpHudBanner) {
-      this.els.fpHudBanner.classList.toggle('hidden', !showFpOverlay);
+      this.els.fpHudBanner.classList.toggle('hidden', !showFpOverlay || showMeasureBanner);
       this.els.fpHudBanner.classList.toggle('locked', Boolean(state.pointerLocked));
       const modeTag = state.fpSubmode === 'fly' ? 'Fly (E/Q vert)' : 'Walk';
       if (state.pointerLocked) {
@@ -302,6 +331,9 @@ export class HudController {
     });
     this.els.btnFpWalk?.addEventListener('click', () => this.app.setFpSubmode('walk'));
     this.els.btnFpFly?.addEventListener('click', () => this.app.setFpSubmode('fly'));
+    this.els.btnMeasure?.addEventListener('click', () => this.app.setMeasureMode(!this.app.state.measureMode));
+    this.els.btnMeasureClear?.addEventListener('click', () => this.app.clearMeasurements());
+    this.els.btnMeasureDone?.addEventListener('click', () => this.app.setMeasureMode(false));
     this.els.btnResetView?.addEventListener('click', () => {
       const presets = this.app.planData?.cameraPresets || [];
       const fallbackId = presets.find((p) => p.id === 'overview')?.id || presets[0]?.id;
@@ -504,6 +536,20 @@ export class HudController {
     // Clean keyboard shortcuts
     window.addEventListener('keydown', (e) => {
       if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      if (e.code === 'Escape' && this.app.state.measureMode) {
+        e.preventDefault();
+        this.app.cancelOrExitMeasure();
+        return;
+      }
+      if ((e.code === 'Backspace' || e.code === 'Delete') && this.app.state.measureMode) {
+        e.preventDefault();
+        this.app.deleteLastMeasurement();
+        return;
+      }
+      if (e.code === 'KeyM') {
+        this.app.setMeasureMode(!this.app.state.measureMode);
+        return;
+      }
       if (e.code === 'Tab' && this.app.state.navMode === 'walk') {
         e.preventDefault();
         const nextSub = this.app.state.fpSubmode === 'fly' ? 'walk' : 'fly';

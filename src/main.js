@@ -5,6 +5,7 @@ import { LightingSystem } from './lighting.js';
 import { HouseBuilder } from './houseBuilder.js';
 import { FurnitureBuilder } from './furnitureBuilder.js';
 import { WorldManager } from './world/worldManager.js';
+import { MeasureTool } from './measureTool.js';
 import { CameraController } from './controls.js';
 import { BEVMinimap } from './minimap.js';
 import { HudController } from './ui.js';
@@ -42,6 +43,8 @@ class LivneHouseApp {
       fpSubmode: 'walk',
       fpSpeed: 4.0,
       pointerLocked: false,
+      measureMode: false,
+      measurementCount: 0,
       opacity: 1.0,
       planUnderlay: 'none',
       furnitureVisible: true,
@@ -143,6 +146,21 @@ class LivneHouseApp {
     this.worldManager.onStatusChange((status) => {
       this.state.googleTilesStatus = status?.message || '';
       this.hud?.syncState(this.state);
+    });
+
+    this.measureTool = new MeasureTool({
+      scene: this.scene,
+      canvas: this.canvas,
+      labelsContainer: document.getElementById('measure-labels-layer'),
+      getActiveCamera: () => this.cameraCtrl.activeCamera,
+      getPickTargets: () => this._getMeasurePickTargets(),
+      onStateChange: (mState) => {
+        this.state.measureMode = mState.active;
+        this.state.measurementCount = mState.count;
+        this.cameraCtrl.setMeasureMode(mState.active);
+        this.hud?.syncState(this.state);
+        this.renderOnce();
+      },
     });
 
     this.minimap = new BEVMinimap(
@@ -668,6 +686,7 @@ class LivneHouseApp {
     this.lighting.setRenderMode(normalized);
     this.houseBuilder.applyRenderMode(normalized);
     this.furnitureBuilder.applyRenderMode(normalized);
+    this.measureTool.setRenderMode(normalized);
     this._syncLightingAndWorld();
     this.hud.syncState(this.state);
     this.renderOnce();
@@ -871,6 +890,60 @@ class LivneHouseApp {
     this.cameraCtrl.requestPointerLock();
   }
 
+  _getMeasurePickTargets() {
+    const targets = [];
+    if (!this.houseBuilder?.root) return targets;
+    const visit = (obj) => {
+      if (!obj.visible) return;
+      if (obj.isMesh && obj.geometry && obj.material) {
+        targets.push(obj);
+      }
+      if (obj.children) {
+        for (const child of obj.children) visit(child);
+      }
+    };
+    visit(this.houseBuilder.root);
+    return targets;
+  }
+
+  setMeasureMode(active) {
+    const next = Boolean(active);
+    this.state.measureMode = next;
+    this.cameraCtrl.setMeasureMode(next);
+    this.measureTool.setActive(next);
+    this.hud.syncState(this.state);
+    this.renderOnce();
+  }
+
+  addMeasurement(p1, p2) {
+    const rec = this.measureTool.addMeasurement(p1, p2);
+    this.renderOnce();
+    return rec;
+  }
+
+  clearMeasurements() {
+    this.measureTool.clearMeasurements();
+    this.renderOnce();
+  }
+
+  getMeasurements() {
+    return this.measureTool.getMeasurements();
+  }
+
+  getMeasureBannerState() {
+    return this.measureTool.getBannerState();
+  }
+
+  cancelOrExitMeasure() {
+    this.measureTool.cancelOrExit();
+    this.renderOnce();
+  }
+
+  deleteLastMeasurement() {
+    this.measureTool.deleteLastMeasurement();
+    this.renderOnce();
+  }
+
   goToPreset(id, { animate = false } = {}) {
     const presets = this.planData?.cameraPresets || [];
     const preset = presets.find((p) => p.id === id);
@@ -950,6 +1023,7 @@ class LivneHouseApp {
   renderOnce() {
     this.worldManager.update(this.cameraCtrl.activeCamera);
     this.renderer.render(this.scene, this.cameraCtrl.activeCamera);
+    this.measureTool?.updateLabels();
     this.minimap.render(this.cameraCtrl.getMinimapPose(), this.lighting.getSolarInfo());
   }
 
@@ -990,6 +1064,10 @@ class LivneHouseApp {
       setNavigationMode: (mode) => this.setNavigationMode(mode),
       setFpSubmode: (submode) => this.setFpSubmode(submode),
       setFpSpeed: (speed) => this.cameraCtrl.setFpSpeed(speed),
+      setMeasureMode: (val) => this.setMeasureMode(val),
+      addMeasurement: (p1, p2) => this.addMeasurement(p1, p2),
+      clearMeasurements: () => this.clearMeasurements(),
+      getMeasurements: () => this.getMeasurements(),
       goToPreset: (id) => this.goToPreset(id, { animate: false }),
       setCamera: (pos, target) => this.setCamera(pos, target),
       setHudVisible: (val) => this.setHudVisible(val),

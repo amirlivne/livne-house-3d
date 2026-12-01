@@ -78,7 +78,8 @@ Edit `public/plans/<snapshot-id>/house-plan.json` (or preview edits live via **L
     - **Fly (Gravity OFF)**: `Arrows` / `WASD` fly along exact 3D look vector, `E`/`Space` climb vertically, `Q`/`C` descend.
     - **Speed Control**: Mouse wheel smoothly adjusts speed (`1.0–35.0 m/s`), `Shift` boosts 2.5×, `Alt` slows for precision.
   - **Interactive BEV Minimap**: Live viewpoint dot + directional FOV cone, true-North rotated compass rose, and live sun direction marker; click anywhere on the minimap to move/focus the camera.
-- **Hotkeys**: `1` Orbit · `2` First Person · `Tab` Walk/Fly · `R` Reset View · `F` Toggle 3D Furniture · `X` Toggle X-Ray · `C` Toggle 3.0m Ceiling · `H` Toggle Control Panel.
+- **3D Distance Measure Tool (`M`)**: Click `Measure` (or press `M`), click Point 1 and Point 2 anywhere on walls, floors, ceilings, or furniture to measure exact 3D distances in meters & cm (hold `Shift` to lock to X/Y/Z axis; Orbit/Pan drag stays active; `Backspace`/`Delete` removes last; `Esc` exits).
+- **Hotkeys**: `1` Orbit · `2` First Person · `Tab` Walk/Fly · `M` Measure · `R` Reset View · `F` Toggle 3D Furniture · `X` Toggle X-Ray · `C` Toggle 3.0m Ceiling · `H` Toggle Control Panel.
 
 ## GitHub Pages Deployment
 

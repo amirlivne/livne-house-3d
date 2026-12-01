@@ -53,6 +53,173 @@ body {
   cursor: grabbing;
 }
 
+#scene-canvas.measure-cursor,
+#scene-canvas.measure-cursor:active {
+  cursor: crosshair;
+}
+
+#measure-labels-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 8;
+  overflow: hidden;
+}
+
+#measure-labels-layer.hidden {
+  display: none;
+}
+
+.measure-badge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(12, 18, 28, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.72);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: auto;
+  will-change: transform;
+}
+
+.measure-badge.preview {
+  background: rgba(14, 116, 144, 0.9);
+  border-color: rgba(125, 211, 252, 0.9);
+  pointer-events: none;
+}
+
+.measure-badge.hidden {
+  display: none !important;
+}
+
+.measure-primary {
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.measure-secondary {
+  font-size: 10px;
+  color: rgba(186, 230, 253, 0.88);
+}
+
+.measure-axis {
+  font-size: 10px;
+  font-weight: 700;
+  color: #fde047;
+}
+
+.measure-del-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  margin-left: 1px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.72;
+  transition: opacity 0.14s ease, background 0.14s ease;
+}
+
+.measure-badge:hover .measure-del-btn {
+  opacity: 1;
+}
+
+.measure-del-btn:hover {
+  background: rgba(239, 68, 68, 0.85);
+  color: #ffffff;
+}
+
+.measure-hud-banner {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 12px;
+  border-radius: 999px;
+  background: rgba(13, 19, 28, 0.86);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  box-shadow: var(--shadow-hud);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: auto;
+  z-index: 18;
+  transition: opacity 0.16s ease;
+}
+
+.measure-hud-banner.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.measure-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.85);
+  flex-shrink: 0;
+}
+
+.measure-banner-btn {
+  border: 1px solid var(--border-glass);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.measure-banner-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.measure-banner-btn.primary {
+  background: rgba(14, 165, 233, 0.3);
+  border-color: rgba(56, 189, 248, 0.65);
+  color: #ffffff;
+}
+
+.measure-banner-btn.primary:hover {
+  background: rgba(14, 165, 233, 0.5);
+}
+
+.measure-banner-btn.hidden {
+  display: none;
+}
+
+.pill-btn.measure-active {
+  background: #0284c7;
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(14, 165, 233, 0.45);
+}
+
 #hud-root {
   position: fixed;
   inset: 0;
