@@ -1066,6 +1066,13 @@ def main():
             "ceilingHeight": 3.0,
             "slabThickness": 0.15,
             "scaleSource": "1:100 CAD vector PDF (25.4/7200 m/pt calibrated to 2501cm lot & room dims)",
+            "site": {
+                "lat": 32.967131364182585,
+                "lon": 35.09617743148393,
+                "northAngleDeg": -16.13,
+                "timezone": "Asia/Jerusalem",
+                "locationLabel": "32.97°N, 35.10°E",
+            },
             "planImage": {
                 "cadUrl": "plan-cad.png",
                 "coloredUrl": "plan-colored.png",

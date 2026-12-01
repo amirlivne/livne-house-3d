@@ -23,6 +23,7 @@ critic/alignment_diff.png
 critic/cad_wall_mask_debug.png
 critic/report.json
 scripts/verify_overlay_*.png
+scripts/verify_north_arrow.png
 
 # Local env files
 .env

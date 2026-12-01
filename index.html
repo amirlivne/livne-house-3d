@@ -121,7 +121,7 @@
         </div>
       </section>
 
-      <!-- Lighting & Sun -->
+      <!-- Lighting & Real-Location Sun -->
       <section class="panel-section" id="lighting-section">
         <div class="section-header">
           <span class="section-label">Lighting &amp; Sun</span>
@@ -132,20 +132,30 @@
         </div>
 
         <div id="lighting-controls-body">
-          <div class="slider-group">
+          <div class="slider-group scrollable-control" id="sun-date-control" title="Scroll mouse wheel to scrub date (±1 day, Shift ±7 days)">
             <div class="slider-meta">
-              <span>Sun Time</span>
-              <span class="value-readout" id="sun-time-value">10:30</span>
+              <span>Date <span class="scroll-hint">↕</span></span>
+              <span class="value-readout" id="sun-date-value">Jun 21</span>
             </div>
-            <input type="range" id="slider-sun-time" min="6.5" max="18.5" value="10.5" step="0.25" />
+            <input type="range" id="slider-sun-date" min="1" max="365" value="172" step="1" />
+            <div class="season-row">
+              <button class="season-btn" id="btn-season-win" data-date="2026-12-21" title="Winter Solstice (Dec 21)">Win</button>
+              <button class="season-btn" id="btn-season-spr" data-date="2026-03-21" title="Spring Equinox (Mar 21)">Spr</button>
+              <button class="season-btn" id="btn-season-sum" data-date="2026-06-21" title="Summer Solstice (Jun 21)">Sum</button>
+              <button class="season-btn" id="btn-season-today" data-date="today" title="Today">Today</button>
+            </div>
           </div>
 
-          <div class="slider-group">
+          <div class="slider-group scrollable-control" id="sun-time-control" title="Scroll mouse wheel to scrub time (±15 min, Shift ±5 min)">
             <div class="slider-meta">
-              <span>Sun Azimuth</span>
-              <span class="value-readout" id="sun-azimuth-value">135°</span>
+              <span>Time <span class="scroll-hint">↕</span></span>
+              <span class="value-readout" id="sun-time-value">10:30 IST</span>
             </div>
-            <input type="range" id="slider-sun-azimuth" min="0" max="360" value="135" step="5" />
+            <input type="range" id="slider-sun-time" min="0" max="1435" value="630" step="5" />
+          </div>
+
+          <div class="solar-telemetry" id="solar-telemetry" title="Site: 32.97°N, 35.10°E">
+            Alt 33° · Az 158° · ☀ 06:24–16:37
           </div>
 
           <div class="toggle-list compact">

@@ -46,25 +46,28 @@ python3 scripts/snapshot.py set-default v2-open-kitchen
 
 Edit `public/plans/<snapshot-id>/house-plan.json` (or preview edits live via **Load JSON** in the HUD without modifying files on disk).
 
-### Multi-Tab Side-by-Side Comparison & Sharing
+### Multi-Tab Side-by-Side Comparison & Full-State Shareable Links
 
 - **In-place A/B switching**: Use the **Plan Snapshot** dropdown in the right HUD panel to flip between snapshots while preserving your exact camera pose, opacity, underlay, and lighting.
-- **URL Routing**:
-  - `?plan=<snapshot-id>` — opens a specific registered snapshot.
-  - `&cam=px,py,pz,tx,ty,tz` — syncs exact camera position and look target across tabs or shared links.
-  - `?critic=1` — hides the HUD overlay for clean captures.
-- **New Tab ↗ / Copy Link**: Opens the current snapshot in a new browser tab (or copies a shareable link) with the current viewpoint encoded in `&cam=...`.
+- **Full-State URL Routing** (all parameters restored identically on load):
+  - `plan=<snapshot-id>` — active registered snapshot.
+  - `cam=px,py,pz,tx,ty,tz` — exact camera position & look-at target (to 3 decimals).
+  - `nav=orbit|walk`, `view=perspective|ortho-bev`, `style=realistic|sketch`, `op=0..100`, `underlay=cad|colored|none`, `ceil=1|0`, `doors=1|0`, `light=1|0`, `shadows=1|0`, `int=1|0`, `date=YYYY-MM-DD`, `time=HH:MM`.
+  - `critic=1` — hides the HUD overlay for clean automated captures.
+- **New Tab ↗ / Copy Link**: Captures the complete current view, rendering mode, toggles, and solar date/time into a shareable URL (or opens it directly in a new tab).
 - **Bookmark / Export ↓**: Save labeled plan + camera bookmarks in your browser or export the active `house-plan.json`.
 
 ## Features & Controls
 
-- **Render Styles**: Photorealistic PBR materials (procedural plaster, porcelain tile, oak wood, bathroom tile, travertine patio, PMREM sky reflections, 2048×2048 soft shadows) and crisp unlit **Sketch Mode** (`EdgesGeometry` architectural linework).
+- **Render Styles**: Photorealistic PBR materials (procedural plaster, warm natural oak/teak wooden window & door frames, walnut entrance door, porcelain tile, oak wood flooring, bathroom tile, travertine patio, PMREM sky reflections, 2048×2048 soft shadows) and crisp unlit **Sketch Mode** (`EdgesGeometry` architectural linework).
 - **3D Opacity & X-Ray**: Smooth `0%–100%` opacity slider + 1-click **X-Ray (35%)** / **Solid (100%)** toggle to inspect 3D wall alignment directly against the calibrated 2D floor plan underlay (`CAD` / `Colored` / `Off`).
-- **Lighting & Sun**: Sun time-of-day slider, sun azimuth slider, shadows toggle, warm interior room lights toggle, and master Lighting On/Off switch.
+- **Real-Location Astronomical Sun (`32.97°N, 35.10°E`)**:
+  - NOAA/Meeus solar altitude & azimuth with Israel DST (`IST UTC+2` / `IDT UTC+3`) aligned to the exact site North arrow (`meta.site.northAngleDeg`).
+  - **Scrollable Date & Time sliders** (hover and scroll mouse wheel to scrub ±1 day / ±15 min, hold `Shift` for ±7 days / ±5 min) + seasonal presets (`Win`, `Spr`, `Sum`, `Today`), live solar telemetry (`Alt`, `Az`, sunrise–sunset), golden hour, and twilight/night interior glow.
 - **Navigation**:
   - **Orbit Mode** (`1`): Left-drag orbit, right-drag pan, **middle-drag (mouse wheel press) rotate POV in-place**, scroll zoom, `WASD` / Arrow keys horizontal pan (`Shift` faster).
   - **Walkthrough Mode** (`2`): First-person eye height (`1.65m`), `WASD` / Arrow keys walk, left-drag or **middle-drag rotate POV** (double-click to toggle pointer lock), `Shift` sprint.
-  - **Interactive BEV Minimap**: Live viewpoint dot + directional FOV cone; click anywhere on the minimap to move/focus the camera.
+  - **Interactive BEV Minimap**: Live viewpoint dot + directional FOV cone, true-North rotated compass rose, and live sun direction marker; click anywhere on the minimap to move/focus the camera.
 - **Hotkeys**: `1` Orbit · `2` Walkthrough · `R` Reset View · `X` Toggle X-Ray · `C` Toggle 3.0m Ceiling · `H` Toggle Control Panel.
 
 ## GitHub Pages Deployment

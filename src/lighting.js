@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DEFAULT_SITE, computeSolarPosition, parseIsoDate, formatIsoDate } from './solar.js';
 
 /**
  * Generates a realistic procedural sky-to-ground equirectangular environment texture
@@ -46,6 +47,11 @@ function buildProceduralSkyEnv(renderer) {
   return envRT.texture;
 }
 
+function getTodayIsoDate() {
+  const now = new Date();
+  return formatIsoDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
+}
+
 export class LightingSystem {
   constructor(scene, renderer) {
     this.scene = scene;
@@ -54,9 +60,12 @@ export class LightingSystem {
     this.enabled = true;
     this.shadowsEnabled = true;
     this.interiorLightsEnabled = true;
-    this.sunTime = 10.5;       // 6.5 .. 18.5
-    this.sunAzimuth = 135;     // degrees
     this.renderMode = 'realistic';
+
+    this.site = { ...DEFAULT_SITE };
+    this.sunDate = getTodayIsoDate();
+    this.sunTime = 10.5; // local hours 0..24
+    this.solarInfo = null;
 
     this.envTexture = buildProceduralSkyEnv(renderer);
     this.scene.environment = this.envTexture;
@@ -101,15 +110,28 @@ export class LightingSystem {
     this.interiorGroup = new THREE.Group();
     this.interiorGroup.name = 'interiorLights';
     this.root.add(this.interiorGroup);
+    this._interiorLights = [];
 
     this.updateSun();
     this.applyState();
   }
 
   /**
-   * Fits shadow frustum tightly around the house world bounds & spawns warm interior room lights.
+   * Fits shadow frustum tightly around the house world bounds, reads meta.site,
+   * and spawns warm interior room lights.
    */
   configureForPlan(planData) {
+    const siteMeta = planData?.meta?.site;
+    this.site = {
+      lat: Number.isFinite(siteMeta?.lat) ? Number(siteMeta.lat) : DEFAULT_SITE.lat,
+      lon: Number.isFinite(siteMeta?.lon) ? Number(siteMeta.lon) : DEFAULT_SITE.lon,
+      northAngleDeg: Number.isFinite(siteMeta?.northAngleDeg)
+        ? Number(siteMeta.northAngleDeg)
+        : DEFAULT_SITE.northAngleDeg,
+      timezone: siteMeta?.timezone || DEFAULT_SITE.timezone,
+      locationLabel: siteMeta?.locationLabel || DEFAULT_SITE.locationLabel,
+    };
+
     const wb = planData?.meta?.planImage?.worldBounds || {
       minX: -12,
       maxX: 12,
@@ -136,6 +158,7 @@ export class LightingSystem {
     while (this.interiorGroup.children.length > 0) {
       this.interiorGroup.remove(this.interiorGroup.children[0]);
     }
+    this._interiorLights = [];
 
     const ceilingY = (planData?.meta?.ceilingHeight ?? 3.0) - 0.35;
     const rooms = (planData?.rooms || []).filter((r) => {
@@ -147,24 +170,33 @@ export class LightingSystem {
     const sorted = [...rooms].sort((a, b) => (b.areaSqm || 0) - (a.areaSqm || 0)).slice(0, 6);
     for (const room of sorted) {
       const [rx, rz] = room.center;
-      const pt = new THREE.PointLight(0xffefd6, 2.4, 11.0, 1.8);
+      const pt = new THREE.PointLight(0xffefd6, 2.4, 12.0, 1.75);
       pt.position.set(rx, ceilingY, rz);
       pt.castShadow = false;
       this.interiorGroup.add(pt);
+      this._interiorLights.push(pt);
     }
 
     this.updateSun();
     this.applyState();
   }
 
-  setSunTime(hour) {
-    this.sunTime = Math.min(18.5, Math.max(6.5, Number(hour)));
+  setSunDate(isoDate) {
+    const parsed = parseIsoDate(isoDate);
+    this.sunDate = formatIsoDate(parsed.year, parsed.month, parsed.day);
     this.updateSun();
+    this.applyState();
   }
 
-  setSunAzimuth(degrees) {
-    this.sunAzimuth = ((Number(degrees) % 360) + 360) % 360;
+  setSunTime(hour) {
+    this.sunTime = Math.min(23.99, Math.max(0, Number(hour) || 0));
     this.updateSun();
+    this.applyState();
+  }
+
+  getSolarInfo() {
+    if (!this.solarInfo) this.updateSun();
+    return { ...this.solarInfo, locationLabel: this.site.locationLabel };
   }
 
   setEnabled(enabled) {
@@ -188,41 +220,92 @@ export class LightingSystem {
   }
 
   updateSun() {
-    // Map time 6.0..19.0 to solar elevation curve (peak ~66° at 12:30)
-    const normalized = (this.sunTime - 6.0) / 13.0; // 0..1
-    const sinElev = Math.max(0.14, Math.sin(normalized * Math.PI));
-    const elevationRad = Math.asin(Math.min(0.92, sinElev * 0.92));
-    const azimuthRad = THREE.MathUtils.degToRad(this.sunAzimuth);
+    this.solarInfo = computeSolarPosition({
+      lat: this.site.lat,
+      lon: this.site.lon,
+      northAngleDeg: this.site.northAngleDeg,
+      timezone: this.site.timezone,
+      date: this.sunDate,
+      timeHours: this.sunTime,
+    });
 
-    const dist = 34;
-    const horiz = dist * Math.cos(elevationRad);
+    const { altitudeDeg, worldDir } = this.solarInfo;
     const center = this.sunCenter || new THREE.Vector3(0, 0, 0);
+    const dist = 36;
 
-    const sx = center.x + horiz * Math.sin(azimuthRad);
-    const sy = dist * Math.sin(elevationRad);
-    const sz = center.z + horiz * Math.cos(azimuthRad);
-
-    this.sunLight.position.set(sx, sy, sz);
-    this.fillLight.position.set(center.x - horiz * 0.7 * Math.sin(azimuthRad), Math.max(10, sy * 0.6), center.z - horiz * 0.7 * Math.cos(azimuthRad));
-
-    // Warm golden color at low sun, crisp daylight at noon
-    const warmth = Math.max(0, 1 - (sinElev - 0.14) / 0.55);
-    const sunColor = new THREE.Color().setRGB(
-      1.0,
-      THREE.MathUtils.lerp(0.975, 0.82, warmth),
-      THREE.MathUtils.lerp(0.935, 0.64, warmth)
+    // Position directional sun light accurately from astronomical worldDir
+    const clampedY = Math.max(0.02, worldDir.y);
+    this.sunLight.position.set(
+      center.x + worldDir.x * dist,
+      clampedY * dist,
+      center.z + worldDir.z * dist
     );
-    this.sunLight.color.copy(sunColor);
-    this.sunLight.intensity = THREE.MathUtils.lerp(2.35, 1.55, warmth);
-
-    // Subtle sky tint adaptation
-    this.realisticBg.setRGB(
-      THREE.MathUtils.lerp(0.84, 0.91, warmth),
-      THREE.MathUtils.lerp(0.89, 0.85, warmth),
-      THREE.MathUtils.lerp(0.94, 0.80, warmth)
+    this.fillLight.position.set(
+      center.x - worldDir.x * dist * 0.7,
+      Math.max(10, clampedY * dist * 0.6),
+      center.z - worldDir.z * dist * 0.7
     );
+
+    // Smooth atmospheric color, sky, hemisphere, and interior light response across daylight/golden-hour/twilight/night
+    const dayColor = new THREE.Color(0xdbe6f0);
+    const goldenSky = new THREE.Color(0xe6ccb8);
+    const twilightSky = new THREE.Color(0x2d3b59);
+    const nightSky = new THREE.Color(0x111827);
+
+    if (altitudeDeg > 0) {
+      // Daylight (0°..90°)
+      const tHigh = THREE.MathUtils.clamp((altitudeDeg - 2) / 26, 0, 1); // 0 = horizon/golden, 1 = crisp midday
+      const sunFade = THREE.MathUtils.clamp(altitudeDeg / 5.0, 0, 1);
+
+      this.sunLight.color.setRGB(
+        1.0,
+        THREE.MathUtils.lerp(0.72, 0.975, tHigh),
+        THREE.MathUtils.lerp(0.46, 0.94, tHigh)
+      );
+      this.sunLight.intensity = THREE.MathUtils.lerp(0.5, 2.4, tHigh) * sunFade;
+
+      this.realisticBg.copy(goldenSky).lerp(dayColor, tHigh);
+      this.hemiLight.color.setRGB(
+        THREE.MathUtils.lerp(0.95, 0.85, tHigh),
+        THREE.MathUtils.lerp(0.84, 0.92, tHigh),
+        THREE.MathUtils.lerp(0.76, 1.0, tHigh)
+      );
+      this.hemiLight.groundColor.setHex(0xcabca6);
+      this.hemiLight.intensity = THREE.MathUtils.lerp(0.55, 0.88, tHigh);
+      this.fillLight.intensity = THREE.MathUtils.lerp(0.18, 0.44, tHigh);
+      this._targetEnvIntensity = THREE.MathUtils.lerp(0.35, 0.68, tHigh);
+      this._targetInteriorIntensity = THREE.MathUtils.lerp(3.4, 2.2, tHigh);
+    } else if (altitudeDeg > -8) {
+      // Civil & early nautical twilight (0°..-8°)
+      const tTw = THREE.MathUtils.clamp(-altitudeDeg / 8, 0, 1); // 0 = sunset, 1 = deep dusk
+      this.sunLight.intensity = 0;
+      this.realisticBg.copy(goldenSky).lerp(twilightSky, Math.min(1, tTw * 1.15));
+      if (tTw > 0.6) {
+        this.realisticBg.lerp(nightSky, (tTw - 0.6) / 0.4);
+      }
+      this.hemiLight.color.setHex(0x6c82b0);
+      this.hemiLight.groundColor.setHex(0x2c303a);
+      this.hemiLight.intensity = THREE.MathUtils.lerp(0.48, 0.28, tTw);
+      this.fillLight.intensity = THREE.MathUtils.lerp(0.14, 0.05, tTw);
+      this._targetEnvIntensity = THREE.MathUtils.lerp(0.28, 0.14, tTw);
+      this._targetInteriorIntensity = THREE.MathUtils.lerp(3.6, 4.4, tTw);
+    } else {
+      // Night (<= -8°)
+      this.sunLight.intensity = 0;
+      this.realisticBg.copy(nightSky);
+      this.hemiLight.color.setHex(0x5d76a8);
+      this.hemiLight.groundColor.setHex(0x1f2430);
+      this.hemiLight.intensity = 0.26;
+      this.fillLight.intensity = 0.05;
+      this._targetEnvIntensity = 0.12;
+      this._targetInteriorIntensity = 4.6;
+    }
+
+    for (const pt of this._interiorLights) {
+      pt.intensity = this._targetInteriorIntensity;
+    }
+
     this.realisticFog.color.copy(this.realisticBg);
-
     if (this.renderMode === 'realistic') {
       this.scene.background = this.realisticBg;
     }
@@ -263,11 +346,13 @@ export class LightingSystem {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.04;
 
+    const sunAboveHorizon = (this.solarInfo?.altitudeDeg ?? 30) > 0.4;
+
     if (this.enabled) {
       this.scene.environment = this.envTexture;
-      this.scene.environmentIntensity = 0.65;
-      this.sunLight.visible = true;
-      this.sunLight.castShadow = this.shadowsEnabled;
+      this.scene.environmentIntensity = this._targetEnvIntensity ?? 0.65;
+      this.sunLight.visible = sunAboveHorizon;
+      this.sunLight.castShadow = this.shadowsEnabled && sunAboveHorizon;
       this.hemiLight.visible = true;
       this.fillLight.visible = true;
       this.flatAmbient.visible = false;
@@ -275,6 +360,8 @@ export class LightingSystem {
       this.renderer.shadowMap.enabled = this.shadowsEnabled;
     } else {
       // Lighting Off in Realistic Mode -> clean unshadowed even illumination
+      this.scene.background = new THREE.Color(0xdbe6f0);
+      this.realisticFog.color.setHex(0xdbe6f0);
       this.scene.environment = null;
       this.sunLight.visible = false;
       this.sunLight.castShadow = false;

@@ -20,9 +20,17 @@ export class BEVMinimap {
     // Fitted draw rect inside CSS pixels
     this._drawRect = { x: 0, y: 0, w: 200, h: 150 };
     this._lastPose = null;
+    this._solarInfo = null;
 
     this._bindEvents();
     this.resize();
+  }
+
+  setSolarInfo(solarInfo) {
+    this._solarInfo = solarInfo || null;
+    if (this._lastPose) {
+      this.render(this._lastPose, this._solarInfo);
+    }
   }
 
   setPlanData(planData, planBasePath = './plans') {
@@ -126,8 +134,9 @@ export class BEVMinimap {
     };
   }
 
-  render(pose) {
+  render(pose, solarInfo = this._solarInfo) {
     this._lastPose = pose;
+    if (solarInfo) this._solarInfo = solarInfo;
     const ctx = this.ctx;
     const w = this._cssW || 232;
     const h = this._cssH || 174;
@@ -268,12 +277,103 @@ export class BEVMinimap {
     ctx.fill();
     ctx.restore();
 
-    // Subtle North compass badge in top-right corner of minimap
+    // 6. Live Sun Direction Indicator along minimap perimeter (when above horizon)
+    const solar = this._solarInfo;
+    if (solar && solar.isDaylight && Number.isFinite(solar.worldBearingDeg)) {
+      const bRad = (solar.worldBearingDeg * Math.PI) / 180;
+      const sxDir = Math.sin(bRad);
+      const syDir = -Math.cos(bRad);
+      const centerX = w * 0.5;
+      const centerY = h * 0.5;
+      const padX = w * 0.5 - 12;
+      const padY = h * 0.5 - 12;
+      const tx = Math.abs(sxDir) > 1e-4 ? padX / Math.abs(sxDir) : 1e9;
+      const ty = Math.abs(syDir) > 1e-4 ? padY / Math.abs(syDir) : 1e9;
+      const tEdge = Math.min(tx, ty);
+      const sunX = centerX + sxDir * tEdge;
+      const sunY = centerY + syDir * tEdge;
+
+      ctx.save();
+      // Subtle dashed sunbeam pointing from sun toward house center
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(sunX, sunY);
+      ctx.lineTo(sunX - sxDir * 24, sunY - syDir * 24);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Warm sun glow halo
+      const glow = ctx.createRadialGradient(sunX, sunY, 1, sunX, sunY, 10);
+      glow.addColorStop(0, 'rgba(251, 191, 36, 0.95)');
+      glow.addColorStop(0.55, 'rgba(245, 158, 11, 0.45)');
+      glow.addColorStop(1, 'rgba(245, 158, 11, 0.0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 10, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Crisp sun core dot
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 4.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fill();
+      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = '#b45309';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 7. True-North Compass Rose rotated to exact site northAngleDeg
+    const northDeg = Number.isFinite(solar?.northAngleDeg)
+      ? solar.northAngleDeg
+      : Number.isFinite(this.planData?.meta?.site?.northAngleDeg)
+        ? this.planData.meta.site.northAngleDeg
+        : 0;
+    const compassX = w - 22;
+    const compassY = 24;
+    const northRad = (northDeg * Math.PI) / 180;
+
     ctx.save();
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
-    ctx.font = '600 9px -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.textAlign = 'right';
-    ctx.fillText('N ↑', w - 6, 13);
+    ctx.translate(compassX, compassY);
+
+    // Subtle circular compass backing
+    ctx.beginPath();
+    ctx.arc(0, 0, 12.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.28)';
+    ctx.stroke();
+
+    // Rotated North/South needle
+    ctx.save();
+    ctx.rotate(northRad);
+    // North red pointer
+    ctx.beginPath();
+    ctx.moveTo(0, -9.5);
+    ctx.lineTo(2.6, 0);
+    ctx.lineTo(-2.6, 0);
+    ctx.closePath();
+    ctx.fillStyle = '#dc2626';
+    ctx.fill();
+    // South muted pointer
+    ctx.beginPath();
+    ctx.moveTo(0, 8.5);
+    ctx.lineTo(2.2, 0);
+    ctx.lineTo(-2.2, 0);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(100, 116, 139, 0.55)';
+    ctx.fill();
+    ctx.restore();
+
+    // Crisp N label positioned cleanly outside the North tip
+    ctx.fillStyle = '#b91c1c';
+    ctx.font = '800 8px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('N', Math.sin(northRad) * 17, -Math.cos(northRad) * 17);
     ctx.restore();
   }
 

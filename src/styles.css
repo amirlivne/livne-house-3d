@@ -172,10 +172,10 @@ body {
 /* Right Control Panel */
 .hud-panel {
   position: absolute;
-  top: 68px;
+  top: 62px;
   right: 14px;
-  width: 264px;
-  max-height: calc(100vh - 86px);
+  width: 266px;
+  max-height: calc(100vh - 74px);
   overflow-y: auto;
   pointer-events: auto;
   background: var(--bg-glass);
@@ -184,10 +184,10 @@ body {
   border: 1px solid var(--border-glass);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-hud);
-  padding: 12px 14px;
+  padding: 9px 12px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 7px;
   transition: transform 0.2s ease, opacity 0.2s ease;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
@@ -202,8 +202,8 @@ body {
 .panel-section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-bottom: 11px;
+  gap: 5px;
+  padding-bottom: 7px;
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -477,15 +477,84 @@ input[type="checkbox"]:checked + .switch::after {
 .slider-group {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
+}
+
+.scrollable-control {
+  padding: 4px 6px;
+  margin: 0 -6px;
+  border-radius: var(--radius-sm);
+  transition: background 0.14s ease;
+}
+
+.scrollable-control:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.scroll-hint {
+  font-size: 9.5px;
+  color: var(--text-muted);
+  margin-left: 2px;
+}
+
+.season-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.season-btn {
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 550;
+  padding: 3px 4px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.season-btn:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.season-btn.active {
+  color: #ffffff;
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+.solar-telemetry {
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 4px 7px;
+  text-align: center;
+  margin: 2px 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .slider-meta {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--text-secondary);
+}
+
+#lighting-controls-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
 
 #lighting-controls-body.disabled {

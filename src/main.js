@@ -7,8 +7,20 @@ import { CameraController } from './controls.js';
 import { BEVMinimap } from './minimap.js';
 import { HudController } from './ui.js';
 import { normalizeRelativeBasePath, resolveSnapshotAssetCandidates } from './planAssets.js';
+import {
+  dayOfYearToIsoDate,
+  formatHoursHHMM,
+  formatIsoDate,
+  parseIsoDate,
+  parseTimeToHours,
+} from './solar.js';
 
 const BOOKMARKS_STORAGE_KEY = 'livne_house_3d_bookmarks_v1';
+
+function getTodayIsoDate() {
+  const now = new Date();
+  return formatIsoDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
+}
 
 class LivneHouseApp {
   constructor() {
@@ -30,8 +42,8 @@ class LivneHouseApp {
       lightingEnabled: true,
       shadowsEnabled: true,
       interiorLightsEnabled: true,
+      sunDate: getTodayIsoDate(),
       sunTime: 10.5,
-      sunAzimuth: 135,
       hudVisible: !(this.params.get('critic') === '1' || this.params.get('hud') === '0'),
       planLoadedFromServer: false,
     };
@@ -76,6 +88,9 @@ class LivneHouseApp {
   _initModules() {
     this.materialLib = new MaterialLibrary();
     this.lighting = new LightingSystem(this.scene, this.renderer);
+    this.lighting.setSunDate(this.state.sunDate);
+    this.lighting.setSunTime(this.state.sunTime);
+
     this.houseBuilder = new HouseBuilder(this.scene, this.materialLib, this.renderer);
 
     this.cameraCtrl = new CameraController(this.canvas, {
@@ -187,6 +202,87 @@ class LivneHouseApp {
     };
   }
 
+  /**
+   * Restores the complete visualization state from URL query parameters on load.
+   */
+  _applyUrlStateParams() {
+    const p = this.params;
+
+    const style = p.get('style');
+    if (style === 'realistic' || style === 'sketch') {
+      this.setRenderMode(style);
+    }
+
+    const op = p.get('op');
+    if (op !== null && op !== '') {
+      const opNum = Number(op);
+      if (Number.isFinite(opNum)) {
+        // Accept either 0..100 integer percent or 0..1 fraction
+        const frac = opNum > 1 ? opNum / 100 : opNum;
+        this.setOpacity(frac);
+      }
+    }
+
+    const underlay = p.get('underlay');
+    if (underlay === 'cad' || underlay === 'colored' || underlay === 'none') {
+      this.setPlanUnderlay(underlay);
+    }
+
+    const doors = p.get('doors');
+    if (doors === '0' || doors === '1') {
+      this.setDoorsOpen(doors === '1');
+    }
+
+    const light = p.get('light');
+    if (light === '0' || light === '1') {
+      this.setLightingEnabled(light === '1');
+    }
+
+    const shadows = p.get('shadows');
+    if (shadows === '0' || shadows === '1') {
+      this.setShadowsEnabled(shadows === '1');
+    }
+
+    const intLights = p.get('int');
+    if (intLights === '0' || intLights === '1') {
+      this.setInteriorLightsEnabled(intLights === '1');
+    }
+
+    const dateParam = p.get('date');
+    if (dateParam && /^\d{4}-\d{1,2}-\d{1,2}$/.test(dateParam.trim())) {
+      this.setSunDate(dateParam.trim());
+    }
+
+    const timeParam = p.get('time');
+    if (timeParam !== null && timeParam !== '') {
+      const parsedHours = parseTimeToHours(timeParam);
+      if (parsedHours !== null) {
+        this.setSunTime(parsedHours);
+      }
+    }
+
+    // Apply nav mode before cam and explicit ceil so custom camera & ceiling flags win cleanly
+    const nav = p.get('nav');
+    if (nav === 'orbit' || nav === 'walk') {
+      this.setNavigationMode(nav);
+    }
+
+    const ceil = p.get('ceil');
+    if (ceil === '0' || ceil === '1') {
+      this.setCeilingVisible(ceil === '1');
+    }
+
+    const camOverride = this._parseCamQueryParam();
+    if (camOverride) {
+      this.setCamera(camOverride.pos, camOverride.target);
+    }
+
+    const view = p.get('view');
+    if (view === 'perspective' || view === 'ortho-bev') {
+      this.setViewMode(view);
+    }
+  }
+
   async _bootstrap() {
     this.registry = await this._fetchPlanRegistry();
 
@@ -195,11 +291,8 @@ class LivneHouseApp {
 
     await this.loadPlan(targetPlanId, { preserveCamera: false, updateUrl: false });
 
-    // Apply ?cam=px,py,pz,tx,ty,tz if present in shared link
-    const camOverride = this._parseCamQueryParam();
-    if (camOverride) {
-      this.setCamera(camOverride.pos, camOverride.target);
-    }
+    // Restore all shareable URL parameters (cam, nav, view, style, op, underlay, ceil, doors, light, shadows, int, date, time)
+    this._applyUrlStateParams();
 
     this.renderOnce();
     await new Promise((r) => requestAnimationFrame(() => r()));
@@ -262,7 +355,6 @@ class LivneHouseApp {
 
     const basePath = normalizeRelativeBasePath(entry?.path || './plans');
     const jsonCandidates = resolveSnapshotAssetCandidates(basePath, 'house-plan.json');
-    // Also fallback to legacy ./plans/house-plan.json if snapshot folder not yet populated
     if (basePath !== './plans') {
       jsonCandidates.push('./plans/house-plan.json', './public/plans/house-plan.json');
     }
@@ -275,7 +367,6 @@ class LivneHouseApp {
     if (fetched?.json && Array.isArray(fetched.json.walls) && fetched.json.walls.length > 0) {
       data = fetched.json;
       fromServer = true;
-      // Derive actual folder base path from the fetched house-plan.json URL (keeps ./plans/... clean)
       const dir = fetched.url.replace(/\/[^/]+$/, '');
       resolvedBasePath = dir.startsWith('./public/plans') ? `./plans${dir.slice('./public/plans'.length)}` : dir;
     }
@@ -294,7 +385,6 @@ class LivneHouseApp {
     if (updateUrl && entry?.id && window.history?.replaceState) {
       const nextUrl = new URL(window.location.href);
       nextUrl.searchParams.set('plan', entry.id);
-      nextUrl.searchParams.delete('cam');
       window.history.replaceState(null, '', nextUrl.toString());
     }
 
@@ -316,24 +406,14 @@ class LivneHouseApp {
 
   saveBookmark(label) {
     const id = `bm-${Date.now()}`;
-    const camPos = [
-      Number(this.cameraCtrl.perspCamera.position.x.toFixed(3)),
-      Number(this.cameraCtrl.perspCamera.position.y.toFixed(3)),
-      Number(this.cameraCtrl.perspCamera.position.z.toFixed(3)),
-    ];
-    const camTarget = [
-      Number(this.cameraCtrl.orbit.target.x.toFixed(3)),
-      Number(this.cameraCtrl.orbit.target.y.toFixed(3)),
-      Number(this.cameraCtrl.orbit.target.z.toFixed(3)),
-    ];
-
+    const { pos, target } = this._getCurrentCameraPoseVectors();
     const entry = {
       id,
       label,
       date: new Date().toISOString().slice(0, 10),
       basePath: this.state.currentPlanBasePath,
-      cameraPos: camPos,
-      cameraTarget: camTarget,
+      cameraPos: pos.map((v) => Number(v.toFixed(3))),
+      cameraTarget: target.map((v) => Number(v.toFixed(3))),
       planData: this.planData,
     };
     this.bookmarks.push(entry);
@@ -367,16 +447,50 @@ class LivneHouseApp {
     return this.registry.plans.map((p) => ({ ...p }));
   }
 
+  _getCurrentCameraPoseVectors() {
+    const p = this.cameraCtrl.perspCamera.position;
+    let t = this.cameraCtrl.orbit.target;
+    if (this.state.navMode === 'walk') {
+      const dir = new THREE.Vector3();
+      this.cameraCtrl.perspCamera.getWorldDirection(dir);
+      t = p.clone().addScaledVector(dir, 5.0);
+    }
+    return {
+      pos: [p.x, p.y, p.z],
+      target: [t.x, t.y, t.z],
+    };
+  }
+
+  /**
+   * Builds a complete shareable URL encoding the exact visualization state:
+   * plan, cam (3 decimals), nav, view, style, op, underlay, ceil, doors, light, shadows, int, date, time.
+   */
   getShareUrl() {
     const url = new URL(window.location.href);
+    url.search = '';
+
     const isRegistered = this.registry.plans.some((p) => p.id === this.state.currentPlanId);
-    if (isRegistered && this.state.currentPlanId) {
-      url.searchParams.set('plan', this.state.currentPlanId);
+    const planId = isRegistered && this.state.currentPlanId ? this.state.currentPlanId : this.registry.defaultPlan;
+    if (planId) {
+      url.searchParams.set('plan', planId);
     }
-    const p = this.cameraCtrl.perspCamera.position;
-    const t = this.cameraCtrl.orbit.target;
-    const camVal = [p.x, p.y, p.z, t.x, t.y, t.z].map((v) => v.toFixed(2)).join(',');
+
+    const { pos, target } = this._getCurrentCameraPoseVectors();
+    const camVal = [...pos, ...target].map((v) => v.toFixed(3)).join(',');
     url.searchParams.set('cam', camVal);
+    url.searchParams.set('nav', this.state.navMode);
+    url.searchParams.set('view', this.state.viewMode);
+    url.searchParams.set('style', this.state.renderMode === 'sketch' ? 'sketch' : 'realistic');
+    url.searchParams.set('op', String(Math.round(this.state.opacity * 100)));
+    url.searchParams.set('underlay', this.state.planUnderlay);
+    url.searchParams.set('ceil', this.state.ceilingVisible ? '1' : '0');
+    url.searchParams.set('doors', this.state.doorsOpen ? '1' : '0');
+    url.searchParams.set('light', this.state.lightingEnabled ? '1' : '0');
+    url.searchParams.set('shadows', this.state.shadowsEnabled ? '1' : '0');
+    url.searchParams.set('int', this.state.interiorLightsEnabled ? '1' : '0');
+    url.searchParams.set('date', this.state.sunDate);
+    url.searchParams.set('time', formatHoursHHMM(this.state.sunTime));
+
     return url.toString();
   }
 
@@ -404,6 +518,7 @@ class LivneHouseApp {
     this.lighting.configureForPlan(data);
     this.houseBuilder.build(data);
     this.minimap.setPlanData(data, basePath);
+    this.minimap.setSolarInfo(this.lighting.getSolarInfo());
 
     const presets =
       Array.isArray(data.cameraPresets) && data.cameraPresets.length > 0
@@ -513,18 +628,34 @@ class LivneHouseApp {
     this.renderOnce();
   }
 
-  setSunTime(hour) {
-    this.state.sunTime = Math.min(18.5, Math.max(6.5, Number(hour)));
-    this.lighting.setSunTime(this.state.sunTime);
+  setSunDate(isoDateOrDoy) {
+    let iso;
+    if (typeof isoDateOrDoy === 'number' && Number.isFinite(isoDateOrDoy)) {
+      const { year } = parseIsoDate(this.state.sunDate);
+      iso = dayOfYearToIsoDate(isoDateOrDoy, year);
+    } else {
+      const parsed = parseIsoDate(isoDateOrDoy);
+      iso = formatIsoDate(parsed.year, parsed.month, parsed.day);
+    }
+    this.state.sunDate = iso;
+    this.lighting.setSunDate(iso);
+    this.minimap.setSolarInfo(this.lighting.getSolarInfo());
     this.hud.syncState(this.state);
     this.renderOnce();
   }
 
-  setSunAzimuth(degrees) {
-    this.state.sunAzimuth = ((Number(degrees) % 360) + 360) % 360;
-    this.lighting.setSunAzimuth(this.state.sunAzimuth);
+  setSunTime(hourOrHHMM) {
+    const parsed = parseTimeToHours(hourOrHHMM);
+    if (parsed === null) return;
+    this.state.sunTime = parsed;
+    this.lighting.setSunTime(parsed);
+    this.minimap.setSolarInfo(this.lighting.getSolarInfo());
     this.hud.syncState(this.state);
     this.renderOnce();
+  }
+
+  getSolarInfo() {
+    return this.lighting.getSolarInfo();
   }
 
   setNavigationMode(mode) {
@@ -591,19 +722,22 @@ class LivneHouseApp {
 
   getState() {
     const pose = this.cameraCtrl.getMinimapPose();
+    const { pos, target } = this._getCurrentCameraPoseVectors();
+    const activePos =
+      this.state.viewMode === 'ortho-bev'
+        ? [
+            this.cameraCtrl.activeCamera.position.x,
+            this.cameraCtrl.activeCamera.position.y,
+            this.cameraCtrl.activeCamera.position.z,
+          ]
+        : pos;
+
     return {
       ...this.state,
-      cameraPos: [
-        Number(this.cameraCtrl.activeCamera.position.x.toFixed(3)),
-        Number(this.cameraCtrl.activeCamera.position.y.toFixed(3)),
-        Number(this.cameraCtrl.activeCamera.position.z.toFixed(3)),
-      ],
-      cameraTarget: [
-        Number(this.cameraCtrl.orbit.target.x.toFixed(3)),
-        Number(this.cameraCtrl.orbit.target.y.toFixed(3)),
-        Number(this.cameraCtrl.orbit.target.z.toFixed(3)),
-      ],
+      cameraPos: activePos.map((v) => Number(v.toFixed(3))),
+      cameraTarget: target.map((v) => Number(v.toFixed(3))),
       minimapPose: pose,
+      solarInfo: this.getSolarInfo(),
       worldBounds: this.planData?.meta?.planImage?.worldBounds || null,
       wallCount: this.planData?.walls?.length || 0,
       roomCount: this.planData?.rooms?.length || 0,
@@ -615,7 +749,7 @@ class LivneHouseApp {
 
   renderOnce() {
     this.renderer.render(this.scene, this.cameraCtrl.activeCamera);
-    this.minimap.render(this.cameraCtrl.getMinimapPose());
+    this.minimap.render(this.cameraCtrl.getMinimapPose(), this.lighting.getSolarInfo());
   }
 
   _animate(now) {
@@ -644,8 +778,9 @@ class LivneHouseApp {
       setLightingEnabled: (val) => this.setLightingEnabled(val),
       setShadowsEnabled: (val) => this.setShadowsEnabled(val),
       setInteriorLightsEnabled: (val) => this.setInteriorLightsEnabled(val),
+      setSunDate: (isoDate) => this.setSunDate(isoDate),
       setSunTime: (hour) => this.setSunTime(hour),
-      setSunAzimuth: (deg) => this.setSunAzimuth(deg),
+      getSolarInfo: () => this.getSolarInfo(),
       setNavigationMode: (mode) => this.setNavigationMode(mode),
       goToPreset: (id) => this.goToPreset(id, { animate: false }),
       setCamera: (pos, target) => this.setCamera(pos, target),

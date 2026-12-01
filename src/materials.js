@@ -214,6 +214,70 @@ function createWoodTextures(seed = 303) {
 }
 
 /**
+ * Fine architectural timber grain texture (for wooden window frames, sliding doors, and door leaves).
+ */
+function createTimberTextures({
+  baseRgb = [148, 102, 62],
+  streakDark = 'rgba(72, 42, 20, 0.22)',
+  streakLight = 'rgba(222, 182, 134, 0.16)',
+  repeatX = 1.5,
+  repeatY = 1.5,
+  seed = 350,
+}) {
+  const size = 256;
+  const colCanvas = makeCanvas(size);
+  const bumpCanvas = makeCanvas(size);
+  const cCtx = colCanvas.getContext('2d');
+  const bCtx = bumpCanvas.getContext('2d');
+  const rand = mulberry32(seed);
+
+  cCtx.fillStyle = `rgb(${baseRgb[0]},${baseRgb[1]},${baseRgb[2]})`;
+  cCtx.fillRect(0, 0, size, size);
+  bCtx.fillStyle = '#808080';
+  bCtx.fillRect(0, 0, size, size);
+
+  // Subtle tonal wood fiber bands
+  for (let i = 0; i < 64; i++) {
+    const x = rand() * size;
+    const w = 1.5 + rand() * 7;
+    const tone = (rand() - 0.5) * 22;
+    const r = Math.min(255, Math.max(0, Math.round(baseRgb[0] + tone)));
+    const g = Math.min(255, Math.max(0, Math.round(baseRgb[1] + tone * 0.85)));
+    const b = Math.min(255, Math.max(0, Math.round(baseRgb[2] + tone * 0.7)));
+    cCtx.fillStyle = `rgba(${r},${g},${b},0.35)`;
+    cCtx.fillRect(x, 0, w, size);
+
+    const bVal = Math.min(255, Math.max(0, Math.round(128 + tone * 1.4)));
+    bCtx.fillStyle = `rgba(${bVal},${bVal},${bVal},0.4)`;
+    bCtx.fillRect(x, 0, w, size);
+  }
+
+  // Flowing organic grain lines
+  for (let i = 0; i < 95; i++) {
+    const gx = rand() * size;
+    const sway = (rand() - 0.5) * 8;
+    cCtx.strokeStyle = rand() > 0.42 ? streakDark : streakLight;
+    cCtx.lineWidth = 0.7 + rand() * 1.6;
+    cCtx.beginPath();
+    cCtx.moveTo(gx, 0);
+    cCtx.bezierCurveTo(gx + sway, size * 0.33, gx - sway, size * 0.66, gx + sway * 0.3, size);
+    cCtx.stroke();
+
+    bCtx.strokeStyle = rand() > 0.5 ? 'rgba(95,95,95,0.28)' : 'rgba(165,165,165,0.22)';
+    bCtx.lineWidth = 0.8 + rand() * 1.2;
+    bCtx.beginPath();
+    bCtx.moveTo(gx, 0);
+    bCtx.bezierCurveTo(gx + sway, size * 0.33, gx - sway, size * 0.66, gx + sway * 0.3, size);
+    bCtx.stroke();
+  }
+
+  return {
+    map: finalizeTexture(colCanvas, repeatX, repeatY, true),
+    bumpMap: finalizeTexture(bumpCanvas, repeatX, repeatY, false),
+  };
+}
+
+/**
  * Soft architectural lawn grass texture
  */
 function createGrassTextures(seed = 404) {
@@ -262,6 +326,38 @@ export class MaterialLibrary {
     const bathTile = createTileTextures({ baseHex: '#d2d8d4', groutHex: '#9fa9a3', tilesPerUnit: 4, variation: 7, seed: 202 });
     const patioStone = createTileTextures({ baseHex: '#d4c6b0', groutHex: '#9c907c', tilesPerUnit: 3, variation: 12, seed: 203 });
     const oakWood = createWoodTextures(303);
+    const frameWood = createTimberTextures({
+      baseRgb: [148, 102, 62], // Warm natural architectural oak / teak
+      streakDark: 'rgba(78, 46, 22, 0.24)',
+      streakLight: 'rgba(226, 186, 138, 0.16)',
+      repeatX: 1.8,
+      repeatY: 1.8,
+      seed: 351,
+    });
+    const interiorDoorWood = createTimberTextures({
+      baseRgb: [182, 136, 92], // Warm honey natural oak for interior doors & jambs
+      streakDark: 'rgba(105, 68, 36, 0.2)',
+      streakLight: 'rgba(238, 206, 166, 0.18)',
+      repeatX: 1.2,
+      repeatY: 1.2,
+      seed: 352,
+    });
+    const entranceDoorWood = createTimberTextures({
+      baseRgb: [110, 70, 42], // Rich warm walnut-teak for main entrance door
+      streakDark: 'rgba(48, 26, 12, 0.28)',
+      streakLight: 'rgba(182, 132, 88, 0.16)',
+      repeatX: 1.3,
+      repeatY: 1.3,
+      seed: 353,
+    });
+    const mamadDoorWood = createTimberTextures({
+      baseRgb: [158, 114, 76], // Warm oak wood-clad finish for mamad door
+      streakDark: 'rgba(84, 52, 26, 0.22)',
+      streakLight: 'rgba(220, 182, 140, 0.15)',
+      repeatX: 1.2,
+      repeatY: 1.2,
+      seed: 354,
+    });
     const grass = createGrassTextures(404);
 
     // Realistic PBR Materials
@@ -307,9 +403,11 @@ export class MaterialLibrary {
         metalness: 0.01,
       }),
       frame_aluminum: new THREE.MeshStandardMaterial({
-        color: 0x262a30,
-        roughness: 0.34,
-        metalness: 0.62,
+        map: frameWood.map,
+        bumpMap: frameWood.bumpMap,
+        bumpScale: 0.008,
+        roughness: 0.46,
+        metalness: 0.03,
       }),
       sill_stone: new THREE.MeshStandardMaterial({
         color: 0xded9cf,
@@ -328,24 +426,30 @@ export class MaterialLibrary {
         side: THREE.DoubleSide,
       }),
       door_interior: new THREE.MeshStandardMaterial({
-        color: 0xeeeae1,
-        roughness: 0.45,
+        map: interiorDoorWood.map,
+        bumpMap: interiorDoorWood.bumpMap,
+        bumpScale: 0.007,
+        roughness: 0.48,
         metalness: 0.02,
       }),
       door_entrance: new THREE.MeshStandardMaterial({
-        color: 0x3b312a,
+        map: entranceDoorWood.map,
+        bumpMap: entranceDoorWood.bumpMap,
+        bumpScale: 0.009,
         roughness: 0.44,
-        metalness: 0.14,
+        metalness: 0.04,
       }),
       door_mamad: new THREE.MeshStandardMaterial({
-        color: 0xcbd0d4,
-        roughness: 0.44,
-        metalness: 0.38,
+        map: mamadDoorWood.map,
+        bumpMap: mamadDoorWood.bumpMap,
+        bumpScale: 0.008,
+        roughness: 0.48,
+        metalness: 0.05,
       }),
       door_handle: new THREE.MeshStandardMaterial({
-        color: 0x9aa0a6,
-        roughness: 0.28,
-        metalness: 0.82,
+        color: 0xb8a382,
+        roughness: 0.3,
+        metalness: 0.8,
       }),
       floor_porcelain_tile: new THREE.MeshStandardMaterial({
         map: porcelain.map,

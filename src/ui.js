@@ -1,6 +1,15 @@
+import {
+  dateToDayOfYear,
+  dayOfYearToIsoDate,
+  formatIsoDate,
+  formatShortDate,
+  formatHoursHHMM,
+  parseIsoDate,
+} from './solar.js';
+
 /**
  * HUD Controller binding all architectural viewer controls, plan snapshot switcher,
- * presets, sliders, and keyboard shortcuts cleanly to the app controller.
+ * scrollable real-location Date & Time solar controls, and keyboard shortcuts.
  */
 export class HudController {
   constructor(app) {
@@ -42,10 +51,14 @@ export class HudController {
 
       chkLighting: document.getElementById('chk-lighting'),
       lightingBody: document.getElementById('lighting-controls-body'),
+      sunDateControl: document.getElementById('sun-date-control'),
+      sliderSunDate: document.getElementById('slider-sun-date'),
+      sunDateValue: document.getElementById('sun-date-value'),
+      seasonButtons: Array.from(document.querySelectorAll('.season-btn')),
+      sunTimeControl: document.getElementById('sun-time-control'),
       sliderSunTime: document.getElementById('slider-sun-time'),
       sunTimeValue: document.getElementById('sun-time-value'),
-      sliderSunAzimuth: document.getElementById('slider-sun-azimuth'),
-      sunAzimuthValue: document.getElementById('sun-azimuth-value'),
+      solarTelemetry: document.getElementById('solar-telemetry'),
       chkShadows: document.getElementById('chk-shadows'),
       chkInteriorLights: document.getElementById('chk-interior-lights'),
 
@@ -59,7 +72,6 @@ export class HudController {
       btnMinimapCollapse: document.getElementById('btn-minimap-collapse'),
     };
 
-    this._presetButtons = new Map();
     this._toastTimer = null;
     this._bindEvents();
   }
@@ -178,18 +190,51 @@ export class HudController {
     this.els.chkDoorsOpen.checked = Boolean(state.doorsOpen);
     this.els.chkOrthoBev.checked = state.viewMode === 'ortho-bev';
 
-    // Lighting
+    // Lighting & Astronomical Sun
     this.els.chkLighting.checked = Boolean(state.lightingEnabled);
     this.els.lightingBody.classList.toggle(
       'disabled',
       !state.lightingEnabled || state.renderMode !== 'realistic'
     );
-    this.els.sliderSunTime.value = String(state.sunTime);
-    const hrs = Math.floor(state.sunTime);
-    const mins = Math.round((state.sunTime - hrs) * 60);
-    this.els.sunTimeValue.textContent = `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
-    this.els.sliderSunAzimuth.value = String(Math.round(state.sunAzimuth));
-    this.els.sunAzimuthValue.textContent = `${Math.round(state.sunAzimuth)}°`;
+
+    const solar = this.app.getSolarInfo();
+    const doy = dateToDayOfYear(state.sunDate);
+    if (this.els.sliderSunDate) {
+      this.els.sliderSunDate.value = String(Math.min(365, Math.max(1, doy)));
+    }
+    if (this.els.sunDateValue) {
+      this.els.sunDateValue.textContent = formatShortDate(state.sunDate);
+    }
+
+    // Highlight matching seasonal quick pill
+    const now = new Date();
+    const todayIso = formatIsoDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
+    const curMonthDay = state.sunDate?.slice(5) || '';
+    for (const btn of this.els.seasonButtons) {
+      const target = btn.dataset.date;
+      const isMatch = target === 'today' ? state.sunDate === todayIso : target?.slice(5) === curMonthDay;
+      btn.classList.toggle('active', isMatch);
+    }
+
+    const totalMins = Math.min(1435, Math.max(0, Math.round(state.sunTime * 60)));
+    if (this.els.sliderSunTime) {
+      this.els.sliderSunTime.value = String(totalMins);
+    }
+    if (this.els.sunTimeValue) {
+      this.els.sunTimeValue.textContent = `${formatHoursHHMM(state.sunTime)} ${solar.tzLabel}`;
+    }
+
+    if (this.els.solarTelemetry) {
+      const altStr = `${Math.round(solar.altitudeDeg)}°`;
+      const azStr = `${Math.round(solar.azimuthDeg)}°`;
+      if (solar.isDaylight) {
+        this.els.solarTelemetry.textContent = `Alt ${altStr} · Az ${azStr} · ☀ ${solar.sunriseFormatted}–${solar.sunsetFormatted}`;
+      } else {
+        this.els.solarTelemetry.textContent = `Night (${altStr}) · ☀ ${solar.sunriseFormatted}–${solar.sunsetFormatted}`;
+      }
+      this.els.solarTelemetry.title = `Site: ${solar.locationLabel || `${solar.lat.toFixed(2)}°N, ${solar.lon.toFixed(2)}°E`} · North ${solar.northAngleDeg.toFixed(1)}°`;
+    }
+
     this.els.chkShadows.checked = Boolean(state.shadowsEnabled);
     this.els.chkInteriorLights.checked = Boolean(state.interiorLightsEnabled);
   }
@@ -236,9 +281,9 @@ export class HudController {
           document.execCommand('copy');
           document.body.removeChild(tmp);
         }
-        this.showToast('Share link copied to clipboard');
+        this.showToast('Copied exact view link!');
       } catch (_) {
-        this.showToast('Share URL ready in address bar');
+        this.showToast('Copied exact view link!');
       }
     });
 
@@ -286,7 +331,6 @@ export class HudController {
     });
     this.els.btnXray.addEventListener('click', () => {
       this.app.setOpacity(0.35);
-      // Automatically show CAD plan underlay if currently off so X-Ray comparison is instant!
       if (this.app.state.planUnderlay === 'none') {
         this.app.setPlanUnderlay('cad');
       }
@@ -304,8 +348,62 @@ export class HudController {
     );
 
     this.els.chkLighting.addEventListener('change', (e) => this.app.setLightingEnabled(e.target.checked));
-    this.els.sliderSunTime.addEventListener('input', (e) => this.app.setSunTime(Number(e.target.value)));
-    this.els.sliderSunAzimuth.addEventListener('input', (e) => this.app.setSunAzimuth(Number(e.target.value)));
+
+    // Date slider + seasonal pills + wheel scrubbing
+    this.els.sliderSunDate?.addEventListener('input', (e) => {
+      const { year } = parseIsoDate(this.app.state.sunDate);
+      const iso = dayOfYearToIsoDate(Number(e.target.value), year);
+      this.app.setSunDate(iso);
+    });
+
+    for (const btn of this.els.seasonButtons) {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.date;
+        if (val === 'today') {
+          const now = new Date();
+          this.app.setSunDate(formatIsoDate(now.getFullYear(), now.getMonth() + 1, now.getDate()));
+        } else if (val) {
+          this.app.setSunDate(val);
+        }
+      });
+    }
+
+    this.els.sunDateControl?.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.deltaY === 0) return;
+        const dir = e.deltaY < 0 ? 1 : -1;
+        const step = e.shiftKey ? 7 : 1;
+        const { year } = parseIsoDate(this.app.state.sunDate);
+        const curDoy = dateToDayOfYear(this.app.state.sunDate);
+        const nextIso = dayOfYearToIsoDate(curDoy + dir * step, year);
+        this.app.setSunDate(nextIso);
+      },
+      { passive: false }
+    );
+
+    // Time slider + wheel scrubbing
+    this.els.sliderSunTime?.addEventListener('input', (e) => {
+      this.app.setSunTime(Number(e.target.value) / 60);
+    });
+
+    this.els.sunTimeControl?.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.deltaY === 0) return;
+        const dir = e.deltaY < 0 ? 1 : -1;
+        const stepMins = e.shiftKey ? 5 : 15;
+        const curMins = Math.round(this.app.state.sunTime * 60);
+        const nextMins = Math.min(1435, Math.max(0, curMins + dir * stepMins));
+        this.app.setSunTime(nextMins / 60);
+      },
+      { passive: false }
+    );
+
     this.els.chkShadows.addEventListener('change', (e) => this.app.setShadowsEnabled(e.target.checked));
     this.els.chkInteriorLights.addEventListener('change', (e) =>
       this.app.setInteriorLightsEnabled(e.target.checked)
