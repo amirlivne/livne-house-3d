@@ -163,61 +163,16 @@ def main():
         )
         print("[fp-check] Pointer-lock mousemove look:", pl_res)
 
-        # 4b. Buttonless hover-look over canvas (NO mousedown, NO pointer lock!) in Walk & Fly
-        #     + HUD panel isolation (zero rotation over #control-panel) + zero jump on canvas re-entry!
-        def test_buttonless_hover(mode):
+        # 4b. Verify unlocked casual mousemove does NOT spin camera (0.000°), while left-drag DOES rotate POV!
+        def test_unlocked_no_hover_and_drag(mode):
             call_app(f"app.setNavigationMode({json.dumps(mode)}); app.setCamera([0.0, 2.0, 4.0], [0.0, 2.0, -2.0]);", frames=2)
             return browser.eval_js(
                 """(async () => {
                   const canvas = Array.from(document.querySelectorAll('canvas'))
                     .sort((a, b) => (b.width * b.height) - (a.width * a.height))[0];
-                  const panel = document.querySelector('#control-panel, .control-panel, aside');
                   const cr = canvas.getBoundingClientRect();
-                  const pr = panel ? panel.getBoundingClientRect() : null;
-
-                  // First hover move initializes cursor anchor (no jump!)
                   const x0 = Math.round(cr.left + cr.width * 0.35);
                   const y0 = Math.round(cr.top + cr.height * 0.50);
-                  const sInit0 = window.__HOUSE_APP__.getState();
-                  canvas.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, buttons: 0, clientX: x0, clientY: y0 }));
-                  await new Promise(r => requestAnimationFrame(r));
-                  const sInit1 = window.__HOUSE_APP__.getState();
-
-                  // Plain buttonless mousemoves across canvas (140px right, 60px up)
-                  for (let i = 1; i <= 5; i++) {
-                    canvas.dispatchEvent(new MouseEvent('mousemove', {
-                      bubbles: true, buttons: 0,
-                      clientX: x0 + Math.round((140 * i) / 5),
-                      clientY: y0 - Math.round((60 * i) / 5)
-                    }));
-                    await new Promise(r => requestAnimationFrame(r));
-                  }
-                  const sAfterHover = window.__HOUSE_APP__.getState();
-
-                  // Move mouse over right HUD panel -> must NOT rotate camera!
-                  if (panel && pr) {
-                    const px = Math.round(pr.left + pr.width * 0.5);
-                    const py = Math.round(pr.top + pr.height * 0.4);
-                    for (let i = 0; i < 4; i++) {
-                      panel.dispatchEvent(new MouseEvent('mousemove', {
-                        bubbles: true, buttons: 0, clientX: px + i * 25, clientY: py + i * 15
-                      }));
-                      await new Promise(r => requestAnimationFrame(r));
-                    }
-                  }
-                  const sAfterHud = window.__HOUSE_APP__.getState();
-
-                  // Re-enter canvas at a completely different spot -> first move must NOT jump!
-                  const rx = Math.round(cr.left + cr.width * 0.20);
-                  const ry = Math.round(cr.top + cr.height * 0.70);
-                  canvas.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, buttons: 0, clientX: rx, clientY: ry }));
-                  await new Promise(r => requestAnimationFrame(r));
-                  const sAfterReenter = window.__HOUSE_APP__.getState();
-
-                  // Follow-up move after re-entry should smoothly rotate again
-                  canvas.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, buttons: 0, clientX: rx + 60, clientY: ry }));
-                  await new Promise(r => requestAnimationFrame(r));
-                  const sAfterResume = window.__HOUSE_APP__.getState();
 
                   function yawDiffDeg(a, b) {
                     const y0 = Math.atan2(a.minimapPose.dirX, a.minimapPose.dirZ);
@@ -225,27 +180,48 @@ def main():
                     return Math.abs(Math.atan2(Math.sin(y1 - y0), Math.cos(y1 - y0)) * 180 / Math.PI);
                   }
 
-                  const hoverYaw = yawDiffDeg(sInit1, sAfterHover);
-                  const hoverPitchDy = Math.abs(sAfterHover.cameraTarget[1] - sInit1.cameraTarget[1]);
-                  const hudYaw = yawDiffDeg(sAfterHover, sAfterHud);
-                  const reenterJumpYaw = yawDiffDeg(sAfterHud, sAfterReenter);
-                  const resumeYaw = yawDiffDeg(sAfterReenter, sAfterResume);
+                  // 1. Casual unlocked buttonless mousemove -> MUST NOT rotate camera!
+                  const s0 = window.__HOUSE_APP__.getState();
+                  for (let i = 0; i <= 5; i++) {
+                    canvas.dispatchEvent(new MouseEvent('mousemove', {
+                      bubbles: true, buttons: 0,
+                      clientX: x0 + i * 35, clientY: y0 - i * 15
+                    }));
+                    await new Promise(r => requestAnimationFrame(r));
+                  }
+                  const s1 = window.__HOUSE_APP__.getState();
+                  const casualYaw = yawDiffDeg(s0, s1);
+                  const casualPitchDy = Math.abs(s1.cameraTarget[1] - s0.cameraTarget[1]);
+
+                  // 2. Left-drag -> MUST smoothly rotate yaw & pitch!
+                  canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: x0, clientY: y0 }));
+                  for (let i = 1; i <= 5; i++) {
+                    window.dispatchEvent(new MouseEvent('mousemove', {
+                      bubbles: true, button: 0, buttons: 1,
+                      clientX: x0 + i * 28, clientY: y0 - i * 12
+                    }));
+                    await new Promise(r => requestAnimationFrame(r));
+                  }
+                  window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0, buttons: 0, clientX: x0 + 140, clientY: y0 - 60 }));
+                  await new Promise(r => requestAnimationFrame(r));
+                  const s2 = window.__HOUSE_APP__.getState();
+                  const dragYaw = yawDiffDeg(s1, s2);
+                  const dragPitchDy = Math.abs(s2.cameraTarget[1] - s1.cameraTarget[1]);
 
                   return {
-                    hoverYawDeg: Number(hoverYaw.toFixed(2)),
-                    hoverPitchDy: Number(hoverPitchDy.toFixed(3)),
-                    hudYawDeg: Number(hudYaw.toFixed(3)),
-                    reenterJumpYawDeg: Number(reenterJumpYaw.toFixed(3)),
-                    resumeYawDeg: Number(resumeYaw.toFixed(2)),
-                    ok: hoverYaw > 8.0 && hoverPitchDy > 0.15 && hudYaw < 0.05 && reenterJumpYaw < 0.1 && resumeYaw > 3.0
+                    casualYawDeg: Number(casualYaw.toFixed(4)),
+                    casualPitchDy: Number(casualPitchDy.toFixed(4)),
+                    dragYawDeg: Number(dragYaw.toFixed(2)),
+                    dragPitchDy: Number(dragPitchDy.toFixed(3)),
+                    ok: casualYaw < 0.001 && casualPitchDy < 0.001 && dragYaw > 10.0 && dragPitchDy > 0.15
                   };
                 })()"""
             )
 
-        hover_walk = test_buttonless_hover("fp-walk")
-        hover_fly = test_buttonless_hover("fp-fly")
-        print("[fp-check] Buttonless hover-look Walk:", hover_walk)
-        print("[fp-check] Buttonless hover-look Fly :", hover_fly)
+        hover_walk = test_unlocked_no_hover_and_drag("fp-walk")
+        hover_fly = test_unlocked_no_hover_and_drag("fp-fly")
+        print("[fp-check] Unlocked no-hover + left-drag Walk:", hover_walk)
+        print("[fp-check] Unlocked no-hover + left-drag Fly :", hover_fly)
 
         # 5. Mouse wheel speed adjustment in First Person
         speed_res = browser.eval_js(

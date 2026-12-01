@@ -70,8 +70,6 @@ export class CameraController {
     this._povTargetDist = 10;
     this._lastMouseX = 0;
     this._lastMouseY = 0;
-    this._lastHoverX = null;
-    this._lastHoverY = null;
 
     // Keyboard movement state
     this.keys = new Set();
@@ -147,7 +145,6 @@ export class CameraController {
     const normalized = mode === 'ortho-bev' ? 'ortho-bev' : 'perspective';
     this.viewMode = normalized;
     this._tween = null;
-    this._resetHoverLook();
 
     if (normalized === 'ortho-bev') {
       this._exitPointerLock();
@@ -194,7 +191,6 @@ export class CameraController {
     this.navMode = normalizedNav;
     this.fpSubmode = targetSub === 'fly' ? 'fly' : 'walk';
     this._tween = null;
-    this._resetHoverLook();
 
     if (this.viewMode === 'ortho-bev') {
       this.viewMode = 'perspective';
@@ -251,14 +247,8 @@ export class CameraController {
     this.measureMode = Boolean(active);
     if (this.measureMode) {
       this._exitPointerLock();
-      this._resetHoverLook();
       this._draggingWalk = false;
     }
-  }
-
-  _resetHoverLook() {
-    this._lastHoverX = null;
-    this._lastHoverY = null;
   }
 
   _exitPointerLock() {
@@ -592,16 +582,7 @@ export class CameraController {
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === this.domElement;
       this.pointerLocked = locked;
-      this._resetHoverLook();
       this.onPointerLockChange(locked);
-    });
-
-    this.domElement.addEventListener('pointerleave', () => {
-      this._resetHoverLook();
-    });
-
-    this.domElement.addEventListener('mouseleave', () => {
-      this._resetHoverLook();
     });
 
     // Block Chrome native middle-click auto-scroll icon on pointerdown/mousedown/auxclick
@@ -671,7 +652,6 @@ export class CameraController {
       if (this.viewMode !== 'perspective') return;
 
       if (this._draggingPov) {
-        this._resetHoverLook();
         let dx = e.clientX - this._lastMouseX;
         let dy = e.clientY - this._lastMouseY;
         if (dx === 0 && dy === 0 && (e.movementX || e.movementY)) {
@@ -687,60 +667,21 @@ export class CameraController {
       if (this.navMode !== 'walk') return;
 
       const isLocked = document.pointerLockElement === this.domElement;
-      if (isLocked) {
-        this._resetHoverLook();
-        const dx = e.movementX || 0;
-        const dy = e.movementY || 0;
-        if (dx === 0 && dy === 0) return;
-        const sensitivity = 0.0024;
-        this.walkYaw -= dx * sensitivity;
-        this.walkPitch = THREE.MathUtils.clamp(this.walkPitch - dy * sensitivity, -MAX_POV_PITCH, MAX_POV_PITCH);
-        this._applyWalkOrientation();
-        this.onCameraChange();
-        return;
+      if (!isLocked && !this._draggingWalk) return;
+
+      let dx = isLocked ? e.movementX : e.clientX - this._lastMouseX;
+      let dy = isLocked ? e.movementY : e.clientY - this._lastMouseY;
+      if (!isLocked && dx === 0 && dy === 0 && (e.movementX || e.movementY)) {
+        dx = e.movementX;
+        dy = e.movementY;
       }
+      this._lastMouseX = e.clientX;
+      this._lastMouseY = e.clientY;
+      this._dragMovedPx += Math.hypot(dx, dy);
 
-      if (this._draggingWalk) {
-        this._resetHoverLook();
-        let dx = e.clientX - this._lastMouseX;
-        let dy = e.clientY - this._lastMouseY;
-        if (dx === 0 && dy === 0 && (e.movementX || e.movementY)) {
-          dx = e.movementX;
-          dy = e.movementY;
-        }
-        this._lastMouseX = e.clientX;
-        this._lastMouseY = e.clientY;
-        this._dragMovedPx += Math.hypot(dx, dy);
-
-        const sensitivity = 0.0042;
-        this.walkYaw -= dx * sensitivity;
-        this.walkPitch = THREE.MathUtils.clamp(this.walkPitch - dy * sensitivity, -MAX_POV_PITCH, MAX_POV_PITCH);
-        this._applyWalkOrientation();
-        this.onCameraChange();
-        return;
-      }
-
-      // Buttonless free-look whenever cursor moves over the 3D canvas (paused during Measure mode & HUD hover)
-      if (this.measureMode || e.target !== this.domElement) {
-        this._resetHoverLook();
-        return;
-      }
-
-      if (this._lastHoverX === null || this._lastHoverY === null) {
-        this._lastHoverX = e.clientX;
-        this._lastHoverY = e.clientY;
-        return;
-      }
-
-      const dx = e.clientX - this._lastHoverX;
-      const dy = e.clientY - this._lastHoverY;
-      this._lastHoverX = e.clientX;
-      this._lastHoverY = e.clientY;
-      if (dx === 0 && dy === 0) return;
-
-      const hoverSensitivity = 0.0038;
-      this.walkYaw -= dx * hoverSensitivity;
-      this.walkPitch = THREE.MathUtils.clamp(this.walkPitch - dy * hoverSensitivity, -MAX_POV_PITCH, MAX_POV_PITCH);
+      const sensitivity = isLocked ? 0.0024 : 0.0042;
+      this.walkYaw -= dx * sensitivity;
+      this.walkPitch = THREE.MathUtils.clamp(this.walkPitch - dy * sensitivity, -MAX_POV_PITCH, MAX_POV_PITCH);
       this._applyWalkOrientation();
       this.onCameraChange();
     });
@@ -786,7 +727,6 @@ export class CameraController {
     window.addEventListener('blur', () => {
       this.keys.clear();
       this._draggingWalk = false;
-      this._resetHoverLook();
       this._endPovDrag();
     });
   }
