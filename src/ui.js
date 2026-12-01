@@ -20,6 +20,9 @@ export class HudController {
       statusBadge: document.getElementById('plan-status-badge'),
       btnNavOrbit: document.getElementById('btn-nav-orbit'),
       btnNavWalk: document.getElementById('btn-nav-walk'),
+      fpSubmodeGroup: document.getElementById('fp-submode-group'),
+      btnFpWalk: document.getElementById('btn-fp-walk'),
+      btnFpFly: document.getElementById('btn-fp-fly'),
       btnResetView: document.getElementById('btn-reset-view'),
       btnTogglePanel: document.getElementById('btn-toggle-panel'),
       controlPanel: document.getElementById('control-panel'),
@@ -45,9 +48,20 @@ export class HudController {
       btnPlanColored: document.getElementById('btn-plan-colored'),
       btnPlanNone: document.getElementById('btn-plan-none'),
 
+      chkFurniture: document.getElementById('chk-furniture'),
       chkCeiling: document.getElementById('chk-ceiling'),
       chkDoorsOpen: document.getElementById('chk-doors-open'),
       chkOrthoBev: document.getElementById('chk-ortho-bev'),
+
+      worldStatusLabel: document.getElementById('world-status-label'),
+      btnWorldReal: document.getElementById('btn-world-real'),
+      btnWorldTiles: document.getElementById('btn-world-tiles'),
+      btnWorldLawn: document.getElementById('btn-world-lawn'),
+      chkParcel: document.getElementById('chk-parcel'),
+      gmapsKeyRow: document.getElementById('gmaps-key-row'),
+      inputGmapsKey: document.getElementById('input-gmaps-key'),
+      btnApplyGmapsKey: document.getElementById('btn-apply-gmaps-key'),
+      gmapsStatusHint: document.getElementById('gmaps-status-hint'),
 
       chkLighting: document.getElementById('chk-lighting'),
       lightingBody: document.getElementById('lighting-controls-body'),
@@ -64,6 +78,7 @@ export class HudController {
 
       controlsHint: document.getElementById('controls-hint'),
       walkReticle: document.getElementById('walk-reticle'),
+      fpHudBanner: document.getElementById('fp-hud-banner'),
       hudToast: document.getElementById('hud-toast'),
 
       minimapCard: document.getElementById('minimap-card'),
@@ -153,17 +168,37 @@ export class HudController {
   }
 
   syncState(state) {
-    // Nav Mode
-    this.els.btnNavOrbit.classList.toggle('active', state.navMode === 'orbit');
-    this.els.btnNavWalk.classList.toggle('active', state.navMode === 'walk');
-    this.els.walkReticle.classList.toggle(
-      'visible',
-      state.navMode === 'walk' && state.viewMode === 'perspective' && state.hudVisible
-    );
+    // Nav Mode & First Person Walk/Fly sub-mode
+    const isFp = state.navMode === 'walk';
+    this.els.btnNavOrbit.classList.toggle('active', !isFp);
+    this.els.btnNavWalk.classList.toggle('active', isFp);
+    this.els.fpSubmodeGroup?.classList.toggle('hidden', !isFp);
+    this.els.btnFpWalk?.classList.toggle('active', state.fpSubmode !== 'fly');
+    this.els.btnFpFly?.classList.toggle('active', state.fpSubmode === 'fly');
 
-    if (state.navMode === 'walk') {
-      this.els.controlsHint.innerHTML =
-        '<b>Walk:</b> WASD / Arrows move · Drag or Middle-drag POV · Double-click lock · Shift faster';
+    const showFpOverlay = isFp && state.viewMode === 'perspective' && state.hudVisible;
+    this.els.walkReticle.classList.toggle('visible', showFpOverlay);
+    this.els.walkReticle.classList.toggle('locked', showFpOverlay && Boolean(state.pointerLocked));
+
+    if (this.els.fpHudBanner) {
+      this.els.fpHudBanner.classList.toggle('hidden', !showFpOverlay);
+      this.els.fpHudBanner.classList.toggle('locked', Boolean(state.pointerLocked));
+      const modeTag = state.fpSubmode === 'fly' ? 'Fly (E/Q vert)' : 'Walk';
+      if (state.pointerLocked) {
+        this.els.fpHudBanner.textContent = `${modeTag} · Move mouse to look · Arrows/WASD move · Tab Walk/Fly · Scroll speed · Esc cursor`;
+      } else {
+        this.els.fpHudBanner.textContent = `${modeTag} · Click canvas to look · Arrows/WASD move · Tab Walk/Fly · Scroll speed`;
+      }
+    }
+
+    if (isFp) {
+      if (state.fpSubmode === 'fly') {
+        this.els.controlsHint.innerHTML =
+          '<b>Fly:</b> Click look · Arrows/WASD 3D fly · E/Space up · Q/C down · Tab Walk · Scroll speed';
+      } else {
+        this.els.controlsHint.innerHTML =
+          '<b>Walk:</b> Click look · Arrows/WASD move · Tab Fly · Scroll speed · Shift boost';
+      }
     } else {
       this.els.controlsHint.innerHTML =
         '<b>Orbit:</b> Drag rotate · Right-drag pan · Middle-drag POV · Scroll zoom · WASD move';
@@ -186,9 +221,28 @@ export class HudController {
     this.els.btnPlanNone.classList.toggle('active', state.planUnderlay === 'none');
 
     // Structure toggles
+    if (this.els.chkFurniture) this.els.chkFurniture.checked = Boolean(state.furnitureVisible);
     this.els.chkCeiling.checked = Boolean(state.ceilingVisible);
     this.els.chkDoorsOpen.checked = Boolean(state.doorsOpen);
     this.els.chkOrthoBev.checked = state.viewMode === 'ortho-bev';
+
+    // World Environment controls
+    this.els.btnWorldReal?.classList.toggle('active', state.worldMode === 'real-world');
+    this.els.btnWorldTiles?.classList.toggle('active', state.worldMode === 'google-3d-tiles');
+    this.els.btnWorldLawn?.classList.toggle('active', state.worldMode === 'lawn');
+    if (this.els.chkParcel) this.els.chkParcel.checked = Boolean(state.parcelVisible);
+    if (this.els.gmapsKeyRow) {
+      this.els.gmapsKeyRow.classList.toggle('hidden', state.worldMode !== 'google-3d-tiles');
+    }
+    if (this.els.gmapsStatusHint) {
+      if (state.googleTilesStatus) {
+        this.els.gmapsStatusHint.textContent = state.googleTilesStatus;
+      } else if (state.hasGmapsKey) {
+        this.els.gmapsStatusHint.textContent = 'Google 3D Tiles API key saved locally';
+      } else {
+        this.els.gmapsStatusHint.textContent = 'Stored locally in browser only · Real World fallback active';
+      }
+    }
 
     // Lighting & Astronomical Sun
     this.els.chkLighting.checked = Boolean(state.lightingEnabled);
@@ -241,7 +295,11 @@ export class HudController {
 
   _bindEvents() {
     this.els.btnNavOrbit.addEventListener('click', () => this.app.setNavigationMode('orbit'));
-    this.els.btnNavWalk.addEventListener('click', () => this.app.setNavigationMode('walk'));
+    this.els.btnNavWalk.addEventListener('click', () =>
+      this.app.setNavigationMode(this.app.state.fpSubmode === 'fly' ? 'fp-fly' : 'fp-walk')
+    );
+    this.els.btnFpWalk?.addEventListener('click', () => this.app.setFpSubmode('walk'));
+    this.els.btnFpFly?.addEventListener('click', () => this.app.setFpSubmode('fly'));
     this.els.btnResetView?.addEventListener('click', () => {
       const presets = this.app.planData?.cameraPresets || [];
       const fallbackId = presets.find((p) => p.id === 'overview')?.id || presets[0]?.id;
@@ -341,11 +399,30 @@ export class HudController {
     this.els.btnPlanColored.addEventListener('click', () => this.app.setPlanUnderlay('colored'));
     this.els.btnPlanNone.addEventListener('click', () => this.app.setPlanUnderlay('none'));
 
+    this.els.chkFurniture?.addEventListener('change', (e) => this.app.setFurnitureVisible(e.target.checked));
     this.els.chkCeiling.addEventListener('change', (e) => this.app.setCeilingVisible(e.target.checked));
     this.els.chkDoorsOpen.addEventListener('change', (e) => this.app.setDoorsOpen(e.target.checked));
     this.els.chkOrthoBev.addEventListener('change', (e) =>
       this.app.setViewMode(e.target.checked ? 'ortho-bev' : 'perspective')
     );
+
+    // World environment switcher & Plot Boundary toggle
+    this.els.btnWorldReal?.addEventListener('click', () => this.app.setWorldMode('real-world'));
+    this.els.btnWorldTiles?.addEventListener('click', () => this.app.setWorldMode('google-3d-tiles'));
+    this.els.btnWorldLawn?.addEventListener('click', () => this.app.setWorldMode('lawn'));
+    this.els.chkParcel?.addEventListener('change', (e) => this.app.setParcelOverlayVisible(e.target.checked));
+
+    this.els.btnApplyGmapsKey?.addEventListener('click', () => {
+      const key = (this.els.inputGmapsKey?.value || '').trim();
+      this.app.setGoogleMapsApiKey(key);
+      this.showToast(key ? 'Applied Google 3D Tiles API key' : 'Cleared Google API key (fallback active)');
+    });
+    this.els.inputGmapsKey?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        this.els.btnApplyGmapsKey?.click();
+      }
+    });
 
     this.els.chkLighting.addEventListener('change', (e) => this.app.setLightingEnabled(e.target.checked));
 
@@ -425,15 +502,27 @@ export class HudController {
     // Clean keyboard shortcuts
     window.addEventListener('keydown', (e) => {
       if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      if (e.code === 'Tab' && this.app.state.navMode === 'walk') {
+        e.preventDefault();
+        const nextSub = this.app.state.fpSubmode === 'fly' ? 'walk' : 'fly';
+        this.app.setFpSubmode(nextSub);
+        this.showToast(nextSub === 'fly' ? 'First Person: Fly Mode (Gravity OFF)' : 'First Person: Walk Mode (Gravity ON)', 1600);
+        return;
+      }
       if (e.code === 'Digit1') this.app.setNavigationMode('orbit');
-      if (e.code === 'Digit2') this.app.setNavigationMode('walk');
+      if (e.code === 'Digit2') {
+        this.app.setNavigationMode(this.app.state.fpSubmode === 'fly' ? 'fp-fly' : 'fp-walk');
+      }
       if (e.code === 'KeyH') this.els.controlPanel.classList.toggle('collapsed');
       if (e.code === 'KeyX') {
         const next = this.app.state.opacity > 0.5 ? 0.35 : 1.0;
         this.app.setOpacity(next);
       }
-      if (e.code === 'KeyC') {
+      if (e.code === 'KeyC' && !(this.app.state.navMode === 'walk' && this.app.state.fpSubmode === 'fly')) {
         this.app.setCeilingVisible(!this.app.state.ceilingVisible);
+      }
+      if (e.code === 'KeyF') {
+        this.app.setFurnitureVisible(!this.app.state.furnitureVisible);
       }
       if (e.code === 'KeyR') {
         this.els.btnResetView?.click();

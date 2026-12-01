@@ -522,6 +522,76 @@ export class MaterialLibrary {
         roughness: 0.96,
         metalness: 0.0,
       }),
+      // Furniture Materials (warm modern Israeli architectural palette)
+      furn_linen: new THREE.MeshStandardMaterial({
+        color: 0xd9d1c5,
+        roughness: 0.9,
+        metalness: 0.0,
+      }),
+      furn_linen_accent: new THREE.MeshStandardMaterial({
+        color: 0xb5a692,
+        roughness: 0.88,
+        metalness: 0.0,
+      }),
+      furn_wood_oak: new THREE.MeshStandardMaterial({
+        map: interiorDoorWood.map,
+        bumpMap: interiorDoorWood.bumpMap,
+        bumpScale: 0.005,
+        roughness: 0.5,
+        metalness: 0.02,
+      }),
+      furn_wood_walnut: new THREE.MeshStandardMaterial({
+        map: entranceDoorWood.map,
+        bumpMap: entranceDoorWood.bumpMap,
+        bumpScale: 0.006,
+        roughness: 0.45,
+        metalness: 0.03,
+      }),
+      furn_cabinet: new THREE.MeshStandardMaterial({
+        color: 0xebe6dd,
+        roughness: 0.55,
+        metalness: 0.02,
+      }),
+      furn_stone_counter: new THREE.MeshStandardMaterial({
+        color: 0xf1eee8,
+        roughness: 0.34,
+        metalness: 0.04,
+      }),
+      furn_metal_dark: new THREE.MeshStandardMaterial({
+        color: 0x2c3036,
+        roughness: 0.35,
+        metalness: 0.72,
+      }),
+      furn_stainless: new THREE.MeshStandardMaterial({
+        color: 0xcfd4d9,
+        roughness: 0.28,
+        metalness: 0.82,
+      }),
+      furn_ceramic: new THREE.MeshStandardMaterial({
+        color: 0xf8f8f6,
+        roughness: 0.18,
+        metalness: 0.04,
+      }),
+      furn_glass_dark: new THREE.MeshStandardMaterial({
+        color: 0x16191e,
+        roughness: 0.14,
+        metalness: 0.22,
+      }),
+      furn_bed_sheet: new THREE.MeshStandardMaterial({
+        color: 0xf7f5f0,
+        roughness: 0.88,
+        metalness: 0.0,
+      }),
+      furn_bed_duvet: new THREE.MeshStandardMaterial({
+        color: 0xc2b8a8,
+        roughness: 0.9,
+        metalness: 0.0,
+      }),
+      furn_mirror: new THREE.MeshStandardMaterial({
+        color: 0xdce6ee,
+        roughness: 0.06,
+        metalness: 0.92,
+      }),
     };
 
     // Architectural Sketch Mode (unlit crisp white clay + ink edges)
@@ -557,6 +627,20 @@ export class MaterialLibrary {
       stair_tread: new THREE.MeshBasicMaterial({ color: 0xf4f5f6 }),
       railing: new THREE.MeshBasicMaterial({ color: 0x2d333b }),
       ground_yard: new THREE.MeshBasicMaterial({ color: 0xf1f3f5 }),
+      // Sketch Furniture (clean light architectural paper tones)
+      furn_linen: new THREE.MeshBasicMaterial({ color: 0xf3f2ee }),
+      furn_linen_accent: new THREE.MeshBasicMaterial({ color: 0xe7e5df }),
+      furn_wood_oak: new THREE.MeshBasicMaterial({ color: 0xeeece6 }),
+      furn_wood_walnut: new THREE.MeshBasicMaterial({ color: 0xe5e2da }),
+      furn_cabinet: new THREE.MeshBasicMaterial({ color: 0xf6f6f3 }),
+      furn_stone_counter: new THREE.MeshBasicMaterial({ color: 0xfafaf8 }),
+      furn_metal_dark: new THREE.MeshBasicMaterial({ color: 0x4b525c }),
+      furn_stainless: new THREE.MeshBasicMaterial({ color: 0xe3e6ea }),
+      furn_ceramic: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+      furn_glass_dark: new THREE.MeshBasicMaterial({ color: 0x4a5058 }),
+      furn_bed_sheet: new THREE.MeshBasicMaterial({ color: 0xfbfbfa }),
+      furn_bed_duvet: new THREE.MeshBasicMaterial({ color: 0xebe9e3 }),
+      furn_mirror: new THREE.MeshBasicMaterial({ color: 0xdbe6ef }),
     };
 
     // Critic-Mask Flat Unlit Exact-RGB Materials

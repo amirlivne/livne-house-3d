@@ -107,6 +107,7 @@ export class HouseBuilder {
     this.renderMode = 'realistic';
     this.ceilingVisible = false;
     this.doorsOpen = true;
+    this.groundVisible = true;
     this.underlayMode = 'none'; // 'cad' | 'colored' | 'none'
 
     // Tracked collections for instant mode/toggle updates
@@ -940,6 +941,13 @@ export class HouseBuilder {
     }
   }
 
+  setGroundVisible(visible) {
+    this.groundVisible = Boolean(visible);
+    if (this.groups.ground) {
+      this.groups.ground.visible = this.renderMode === 'critic-mask' ? false : this.groundVisible;
+    }
+  }
+
   setUnderlayMode(mode) {
     const normalized = mode === 'cad' || mode === 'colored' ? mode : 'none';
     this.underlayMode = normalized;
@@ -999,7 +1007,7 @@ export class HouseBuilder {
       this.groups.railings.visible = !isCritic;
     }
     if (this.groups.ground) {
-      this.groups.ground.visible = !isCritic;
+      this.groups.ground.visible = isCritic ? false : this.groundVisible;
     }
     if (this.groups.floors) {
       this.groups.floors.visible = !isCritic;

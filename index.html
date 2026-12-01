@@ -34,7 +34,11 @@
 
       <div class="topbar-actions">
         <button class="pill-btn active" id="btn-nav-orbit" title="Orbit Camera (1)">Orbit</button>
-        <button class="pill-btn" id="btn-nav-walk" title="Walkthrough Mode (2)">Walkthrough</button>
+        <button class="pill-btn" id="btn-nav-walk" title="First Person View — Walk / Fly (2)">First Person</button>
+        <div class="fp-submode-pill hidden" id="fp-submode-group" role="group" aria-label="First Person Movement Mode">
+          <button class="fp-sub-btn active" id="btn-fp-walk" title="Walk Mode — Gravity ON (Tab)">Walk</button>
+          <button class="fp-sub-btn" id="btn-fp-fly" title="Fly Mode — Free 3D Flight (Tab)">Fly</button>
+        </div>
         <button class="pill-btn" id="btn-reset-view" title="Reset Camera View (R)">Reset</button>
         <button class="pill-btn icon-only" id="btn-toggle-panel" title="Toggle Controls Panel (H)">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -104,6 +108,11 @@
         <div class="section-label">Structure</div>
         <div class="toggle-list">
           <label class="toggle-row">
+            <span>3D Furniture</span>
+            <input type="checkbox" id="chk-furniture" checked />
+            <span class="switch"></span>
+          </label>
+          <label class="toggle-row">
             <span>Ceiling Slab (3.0m)</span>
             <input type="checkbox" id="chk-ceiling" />
             <span class="switch"></span>
@@ -118,6 +127,33 @@
             <input type="checkbox" id="chk-ortho-bev" />
             <span class="switch"></span>
           </label>
+        </div>
+      </section>
+
+      <!-- Real-World Geospatial Environment -->
+      <section class="panel-section" id="world-section">
+        <div class="section-header">
+          <span class="section-label">World</span>
+          <span class="value-readout snapshot-date" id="world-status-label">19959 / 297</span>
+        </div>
+        <div class="segmented-control three">
+          <button class="seg-btn active" id="btn-world-real">Real World</button>
+          <button class="seg-btn" id="btn-world-tiles">3D Tiles</button>
+          <button class="seg-btn" id="btn-world-lawn">Lawn</button>
+        </div>
+        <div class="toggle-list compact">
+          <label class="toggle-row">
+            <span>Plot Boundary (19959/297)</span>
+            <input type="checkbox" id="chk-parcel" checked />
+            <span class="switch"></span>
+          </label>
+        </div>
+        <div class="gmaps-key-box hidden" id="gmaps-key-row">
+          <div class="gmaps-input-row">
+            <input type="password" class="hud-input" id="input-gmaps-key" placeholder="Google Maps API key..." autocomplete="off" />
+            <button class="mini-btn" id="btn-apply-gmaps-key">Apply</button>
+          </div>
+          <div class="gmaps-hint" id="gmaps-status-hint">Stored locally in browser only · fallback active</div>
         </div>
       </section>
 
@@ -197,8 +233,11 @@
       </div>
     </div>
 
-    <!-- Subtle Walkthrough Crosshair -->
+    <!-- Subtle First Person Crosshair & Blender-style Hint Banner -->
     <div class="walk-reticle" id="walk-reticle" aria-hidden="true"></div>
+    <div class="fp-hud-banner hidden" id="fp-hud-banner" role="status" aria-live="polite">
+      Click canvas to look · Arrows / WASD move · Tab Walk/Fly · Scroll speed
+    </div>
 
     <!-- Subtle Transient Toast Notification -->
     <div class="hud-toast" id="hud-toast" role="status" aria-live="polite"></div>

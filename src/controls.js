@@ -3,25 +3,38 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const WALK_EYE_HEIGHT = 1.65;
 const MAX_POV_PITCH = THREE.MathUtils.degToRad(85);
+const MIN_FP_SPEED = 1.0;
+const MAX_FP_SPEED = 35.0;
 
 export class CameraController {
-  constructor(domElement, { onCameraChange } = {}) {
+  constructor(domElement, {
+    onCameraChange,
+    onPointerLockChange,
+    onSpeedChange,
+    getGroundHeight,
+  } = {}) {
     this.domElement = domElement;
     this.onCameraChange = onCameraChange || (() => {});
+    this.onPointerLockChange = onPointerLockChange || (() => {});
+    this.onSpeedChange = onSpeedChange || (() => {});
+    this.getGroundHeight = getGroundHeight || (() => 0);
 
     this.viewMode = 'perspective'; // 'perspective' | 'ortho-bev'
-    this.navMode = 'orbit';        // 'orbit' | 'walk'
+    this.navMode = 'orbit';        // 'orbit' | 'walk' (First Person)
+    this.fpSubmode = 'walk';       // 'walk' (gravity ON) | 'fly' (free 3D flight)
+    this.fpSpeed = 4.0;            // m/s (adjustable via mouse wheel 1..35 m/s)
+    this.pointerLocked = false;
 
     this.worldBounds = { minX: -10, maxX: 10, minZ: -7.5, maxZ: 7.5 };
     this.viewportWidth = domElement.clientWidth || window.innerWidth;
     this.viewportHeight = domElement.clientHeight || window.innerHeight;
 
-    // Perspective Camera
+    // Perspective Camera (extended far=4500m for real-world terrain, OSM context & atmospheric sky dome)
     this.perspCamera = new THREE.PerspectiveCamera(
       48,
       this.viewportWidth / Math.max(1, this.viewportHeight),
-      0.08,
-      260
+      0.15,
+      4500
     );
     this.perspCamera.position.set(-12, 11, 13);
 
@@ -39,16 +52,17 @@ export class CameraController {
     this.orbit.minPolarAngle = 0.08;
     this.orbit.maxPolarAngle = Math.PI - 0.08;
     this.orbit.minDistance = 0.8;
-    this.orbit.maxDistance = 68.0;
+    this.orbit.maxDistance = 420.0;
     // Free middle mouse button exclusively for in-place POV look-around
     this.orbit.mouseButtons.MIDDLE = null;
     this.orbit.target.set(0, 1.0, 0);
     this.orbit.update();
 
-    // Walkthrough & Middle-Button POV look-around state (yaw around Y, pitch around local X)
+    // First-Person & Middle-Button POV look-around state (yaw around Y, pitch around local X)
     this.walkYaw = 0;
     this.walkPitch = 0;
     this._draggingWalk = false;
+    this._dragMovedPx = 0;
     this._draggingPov = false;
     this._povYaw = 0;
     this._povPitch = 0;
@@ -67,6 +81,10 @@ export class CameraController {
 
   get activeCamera() {
     return this.viewMode === 'ortho-bev' ? this.orthoCamera : this.perspCamera;
+  }
+
+  setGroundHeightSampler(fn) {
+    this.getGroundHeight = typeof fn === 'function' ? fn : () => 0;
   }
 
   setWorldBounds(wb) {
@@ -103,8 +121,6 @@ export class CameraController {
     let halfW = planW * 0.5;
     let halfH = planH * 0.5;
 
-    // If viewport matches plan-cad.png aspect ratio within 1.5%, map exact 1:1 to worldBounds.
-    // Otherwise expand the slack axis so pixels remain square and the whole plan fits cleanly.
     if (Math.abs(viewAspect - planAspect) > 0.015) {
       if (viewAspect > planAspect) {
         halfW = halfH * viewAspect;
@@ -130,6 +146,7 @@ export class CameraController {
     this._tween = null;
 
     if (normalized === 'ortho-bev') {
+      this._exitPointerLock();
       this.orbit.enabled = false;
       this.updateOrthoFrustum();
     } else {
@@ -140,60 +157,108 @@ export class CameraController {
     this.onCameraChange();
   }
 
-  setNavMode(mode) {
-    const normalized = mode === 'walk' ? 'walk' : 'orbit';
-    if (this.navMode === normalized && this.viewMode === 'perspective') return;
+  setFpSubmode(submode) {
+    const normalized = submode === 'fly' ? 'fly' : 'walk';
+    this.fpSubmode = normalized;
+    if (this.navMode === 'walk' && normalized === 'walk' && this.viewMode === 'perspective') {
+      const groundY = this.getGroundHeight(this.perspCamera.position.x, this.perspCamera.position.z);
+      this.perspCamera.position.y = groundY + WALK_EYE_HEIGHT;
+      this._applyWalkOrientation();
+    }
+    this.onCameraChange();
+  }
 
-    this.navMode = normalized;
+  setFpSpeed(speed) {
+    const clamped = THREE.MathUtils.clamp(Number(speed) || 4.0, MIN_FP_SPEED, MAX_FP_SPEED);
+    this.fpSpeed = Number(clamped.toFixed(2));
+    this.onSpeedChange(this.fpSpeed);
+  }
+
+  setNavMode(mode, { submode } = {}) {
+    let normalizedNav = 'orbit';
+    let targetSub = submode || this.fpSubmode;
+
+    if (mode === 'fp-fly') {
+      normalizedNav = 'walk';
+      targetSub = 'fly';
+    } else if (mode === 'fp-walk' || mode === 'walk') {
+      normalizedNav = 'walk';
+      targetSub = submode || (mode === 'fp-walk' ? 'walk' : this.fpSubmode);
+    }
+
+    const wasAlreadyFp = this.navMode === 'walk' && this.viewMode === 'perspective';
+    this.navMode = normalizedNav;
+    this.fpSubmode = targetSub === 'fly' ? 'fly' : 'walk';
     this._tween = null;
 
     if (this.viewMode === 'ortho-bev') {
       this.viewMode = 'perspective';
     }
 
-    if (normalized === 'walk') {
+    if (normalizedNav === 'walk') {
       this.orbit.enabled = false;
-      // Place walker at current XZ (or inside house bounds if far outside) at eye height 1.65m
       const dir = new THREE.Vector3();
       this.perspCamera.getWorldDirection(dir);
 
-      const wb = this.worldBounds;
-      const pos = this.perspCamera.position;
-      const isFarAway =
-        pos.y > 4.5 ||
-        pos.x < wb.minX - 2 ||
-        pos.x > wb.maxX + 2 ||
-        pos.z < wb.minZ - 2 ||
-        pos.z > wb.maxZ + 2;
+      if (this.fpSubmode === 'walk') {
+        const wb = this.worldBounds;
+        const pos = this.perspCamera.position;
+        const isFarAbove =
+          pos.y > 4.5 &&
+          (pos.x < wb.minX - 2 || pos.x > wb.maxX + 2 || pos.z < wb.minZ - 2 || pos.z > wb.maxZ + 2);
 
-      if (isFarAway) {
-        // Move closer to target at eye level so entering Walkthrough from exterior overview feels natural
-        const t = this.orbit.target;
-        const clampedX = THREE.MathUtils.clamp(t.x, wb.minX + 1, wb.maxX - 1);
-        const clampedZ = THREE.MathUtils.clamp(t.z, wb.minZ + 1, wb.maxZ - 1);
-        this.perspCamera.position.set(clampedX, WALK_EYE_HEIGHT, clampedZ);
-      } else {
-        this.perspCamera.position.y = WALK_EYE_HEIGHT;
+        if (!wasAlreadyFp && isFarAbove) {
+          const t = this.orbit.target;
+          const clampedX = THREE.MathUtils.clamp(t.x, wb.minX + 1, wb.maxX - 1);
+          const clampedZ = THREE.MathUtils.clamp(t.z, wb.minZ + 1, wb.maxZ - 1);
+          const groundY = this.getGroundHeight(clampedX, clampedZ);
+          this.perspCamera.position.set(clampedX, groundY + WALK_EYE_HEIGHT, clampedZ);
+        } else {
+          const groundY = this.getGroundHeight(pos.x, pos.z);
+          this.perspCamera.position.y = groundY + WALK_EYE_HEIGHT;
+        }
       }
 
-      // Preserve horizontal heading and clamp pitch cleanly
       this.walkYaw = Math.atan2(-dir.x, -dir.z);
-      this.walkPitch = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(dir.y, -0.7, 0.7)), -0.35, 0.35);
+      this.walkPitch = THREE.MathUtils.clamp(
+        Math.asin(THREE.MathUtils.clamp(dir.y, -0.996, 0.996)),
+        -MAX_POV_PITCH,
+        MAX_POV_PITCH
+      );
       this._applyWalkOrientation();
     } else {
-      if (document.pointerLockElement === this.domElement) {
-        document.exitPointerLock?.();
-      }
-      // Sync orbit target in front of current camera
+      this._exitPointerLock();
       const dir = new THREE.Vector3();
       this.perspCamera.getWorldDirection(dir);
-      this.orbit.target.copy(this.perspCamera.position).addScaledVector(dir, 5.0);
-      this.orbit.target.y = Math.max(0.2, Math.min(2.5, this.orbit.target.y));
+      this.orbit.target.copy(this.perspCamera.position).addScaledVector(dir, 6.0);
+      this.orbit.target.y = Math.max(0.2, Math.min(25.0, this.orbit.target.y));
       this.orbit.enabled = true;
+      const prevDamp = this.orbit.enableDamping;
+      this.orbit.enableDamping = false;
       this.orbit.update();
+      this.orbit.enableDamping = prevDamp;
     }
 
     this.onCameraChange();
+  }
+
+  _exitPointerLock() {
+    if (document.pointerLockElement === this.domElement) {
+      try {
+        document.exitPointerLock?.();
+      } catch (_) {}
+    }
+  }
+
+  requestPointerLock() {
+    if (this.navMode !== 'walk' || this.viewMode !== 'perspective') return;
+    if (document.pointerLockElement === this.domElement) return;
+    try {
+      const res = this.domElement.requestPointerLock?.();
+      if (res && typeof res.catch === 'function') {
+        res.catch(() => {});
+      }
+    } catch (_) {}
   }
 
   _applyWalkOrientation() {
@@ -219,11 +284,18 @@ export class CameraController {
     if (this.navMode === 'walk') {
       const dir = t.clone().sub(p).normalize();
       this.walkYaw = Math.atan2(-dir.x, -dir.z);
-      this.walkPitch = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(dir.y, -0.95, 0.95)), -1.35, 1.35);
+      this.walkPitch = THREE.MathUtils.clamp(
+        Math.asin(THREE.MathUtils.clamp(dir.y, -0.996, 0.996)),
+        -MAX_POV_PITCH,
+        MAX_POV_PITCH
+      );
       this._applyWalkOrientation();
     } else {
       this.perspCamera.lookAt(t);
+      const prevDamp = this.orbit.enableDamping;
+      this.orbit.enableDamping = false;
       this.orbit.update();
+      this.orbit.enableDamping = prevDamp;
     }
 
     this.perspCamera.updateMatrixWorld(true);
@@ -254,9 +326,6 @@ export class CameraController {
     };
   }
 
-  /**
-   * Focuses/moves camera to a world (x, z) point clicked on the BEV minimap.
-   */
   focusWorldPoint(wx, wz) {
     if (this.viewMode === 'ortho-bev') {
       this.setViewMode('perspective');
@@ -265,12 +334,13 @@ export class CameraController {
     if (this.navMode === 'walk') {
       const dir = new THREE.Vector3();
       this.perspCamera.getWorldDirection(dir);
-      const nextPos = [wx, WALK_EYE_HEIGHT, wz];
-      const nextTarget = [wx + dir.x * 4, WALK_EYE_HEIGHT + dir.y * 4, wz + dir.z * 4];
+      const groundY = this.getGroundHeight(wx, wz);
+      const targetY = this.fpSubmode === 'fly' ? Math.max(groundY + 1.65, this.perspCamera.position.y) : groundY + WALK_EYE_HEIGHT;
+      const nextPos = [wx, targetY, wz];
+      const nextTarget = [wx + dir.x * 4, targetY + dir.y * 4, wz + dir.z * 4];
       this.animateTo(nextPos, nextTarget, 320);
     } else {
       const offset = this.perspCamera.position.clone().sub(this.orbit.target);
-      // Keep a comfortable oblique framing distance if currently very far or very close
       const dist = offset.length();
       if (dist > 28) offset.multiplyScalar(18 / dist);
       const nextTarget = [wx, 1.0, wz];
@@ -279,9 +349,6 @@ export class CameraController {
     }
   }
 
-  /**
-   * Returns camera ground position, horizontal look direction, and horizontal FOV (rad) for the BEV minimap.
-   */
   getMinimapPose() {
     const cam = this.activeCamera;
     const pos = cam.position;
@@ -293,7 +360,6 @@ export class CameraController {
     const hLen = Math.hypot(horizX, horizZ);
 
     if (hLen < 1e-3) {
-      // Looking straight down: use camera up vector mapped to north
       horizX = 0;
       horizZ = -1;
     } else {
@@ -315,13 +381,14 @@ export class CameraController {
       targetX: this.orbit.target.x,
       targetZ: this.orbit.target.z,
       navMode: this.navMode,
+      fpSubmode: this.fpSubmode,
     };
   }
 
   update(dt) {
     const safeDt = Math.min(0.05, Math.max(0.001, dt));
 
-    // 1. Handle active smooth preset tween
+    // 1. Active smooth preset tween
     if (this._tween) {
       const elapsed = performance.now() - this._tween.startTime;
       const t = Math.min(1, elapsed / this._tween.durationMs);
@@ -336,7 +403,11 @@ export class CameraController {
       if (this.navMode === 'walk') {
         const d = curTarget.clone().sub(curPos).normalize();
         this.walkYaw = Math.atan2(-d.x, -d.z);
-        this.walkPitch = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(d.y, -0.95, 0.95)), -1.35, 1.35);
+        this.walkPitch = THREE.MathUtils.clamp(
+          Math.asin(THREE.MathUtils.clamp(d.y, -0.996, 0.996)),
+          -MAX_POV_PITCH,
+          MAX_POV_PITCH
+        );
         this._applyWalkOrientation();
       } else {
         this.orbit.update();
@@ -348,39 +419,78 @@ export class CameraController {
       return;
     }
 
-    // 2. Keyboard WASD / Arrows movement (works in both Orbit and Walkthrough!)
+    // 2. Keyboard WASD / Arrows (+ E/Space/Q/C vertical in Fly mode)
     if (this.viewMode === 'perspective' && this.keys.size > 0) {
-      const forward = new THREE.Vector3();
-      this.perspCamera.getWorldDirection(forward);
-      forward.y = 0;
-      if (forward.lengthSq() < 1e-6) {
-        forward.set(0, 0, -1);
-      } else {
-        forward.normalize();
-      }
-      const right = new THREE.Vector3().crossVectors(forward, THREE.Object3D.DEFAULT_UP).normalize();
-
       let moveF = 0;
       let moveR = 0;
+      let moveUp = 0;
+
       if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) moveF += 1;
       if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) moveF -= 1;
       if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) moveR += 1;
       if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) moveR -= 1;
 
-      if (moveF !== 0 || moveR !== 0) {
-        const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 2.4 : 1.0;
-        const baseSpeed = this.navMode === 'walk' ? 3.2 : 6.0;
-        const delta = new THREE.Vector3()
-          .addScaledVector(forward, moveF)
-          .addScaledVector(right, moveR)
-          .normalize()
-          .multiplyScalar(baseSpeed * sprint * safeDt);
+      const isFly = this.navMode === 'walk' && this.fpSubmode === 'fly';
+      if (isFly) {
+        if (this.keys.has('KeyE') || this.keys.has('Space')) moveUp += 1;
+        if (this.keys.has('KeyQ') || this.keys.has('KeyC')) moveUp -= 1;
+      }
 
-        this.perspCamera.position.add(delta);
-        if (this.navMode === 'orbit') {
-          this.orbit.target.add(delta);
+      if (moveF !== 0 || moveR !== 0 || moveUp !== 0) {
+        const isShift = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+        const isAlt = this.keys.has('AltLeft') || this.keys.has('AltRight');
+        const speedMult = isShift ? 2.5 : isAlt ? 0.35 : 1.0;
+
+        if (isFly) {
+          // True 3D Blender-style flight along exact 3D look vector + camera right + world vertical
+          const forward3D = new THREE.Vector3();
+          this.perspCamera.getWorldDirection(forward3D).normalize();
+          const right = new THREE.Vector3().crossVectors(forward3D, THREE.Object3D.DEFAULT_UP);
+          if (right.lengthSq() < 1e-6) {
+            right.set(1, 0, 0);
+          } else {
+            right.normalize();
+          }
+
+          const moveVec = new THREE.Vector3()
+            .addScaledVector(forward3D, moveF)
+            .addScaledVector(right, moveR);
+          moveVec.y += moveUp;
+
+          if (moveVec.lengthSq() > 1e-6) {
+            moveVec.normalize().multiplyScalar(this.fpSpeed * speedMult * safeDt);
+            this.perspCamera.position.add(moveVec);
+            const groundY = this.getGroundHeight(this.perspCamera.position.x, this.perspCamera.position.z);
+            this.perspCamera.position.y = Math.max(groundY + 0.45, this.perspCamera.position.y);
+            this._applyWalkOrientation();
+          }
         } else {
-          this.perspCamera.position.y = WALK_EYE_HEIGHT;
+          // Horizontal XZ movement (Orbit pan OR First-Person Walk with gravity ON)
+          const forwardXZ = new THREE.Vector3();
+          this.perspCamera.getWorldDirection(forwardXZ);
+          forwardXZ.y = 0;
+          if (forwardXZ.lengthSq() < 1e-6) {
+            forwardXZ.set(0, 0, -1);
+          } else {
+            forwardXZ.normalize();
+          }
+          const right = new THREE.Vector3().crossVectors(forwardXZ, THREE.Object3D.DEFAULT_UP).normalize();
+
+          const baseSpeed = this.navMode === 'walk' ? this.fpSpeed : 6.0;
+          const delta = new THREE.Vector3()
+            .addScaledVector(forwardXZ, moveF)
+            .addScaledVector(right, moveR)
+            .normalize()
+            .multiplyScalar(baseSpeed * speedMult * safeDt);
+
+          this.perspCamera.position.add(delta);
+          if (this.navMode === 'orbit') {
+            this.orbit.target.add(delta);
+          } else {
+            const groundY = this.getGroundHeight(this.perspCamera.position.x, this.perspCamera.position.z);
+            this.perspCamera.position.y = groundY + WALK_EYE_HEIGHT;
+            this._applyWalkOrientation();
+          }
         }
       }
     }
@@ -446,7 +556,6 @@ export class CameraController {
 
     if (this.navMode === 'orbit' && this.viewMode === 'perspective') {
       this.orbit.enabled = true;
-      // Sync OrbitControls internal spherical cleanly without damping drift/snap
       const prevDamp = this.orbit.enableDamping;
       this.orbit.enableDamping = false;
       this.orbit.update();
@@ -457,9 +566,14 @@ export class CameraController {
   }
 
   _bindEvents() {
-    // Cancel tween when user interacts manually
     this.orbit.addEventListener('start', () => {
       this._tween = null;
+    });
+
+    document.addEventListener('pointerlockchange', () => {
+      const locked = document.pointerLockElement === this.domElement;
+      this.pointerLocked = locked;
+      this.onPointerLockChange(locked);
     });
 
     // Block Chrome native middle-click auto-scroll icon on pointerdown/mousedown/auxclick
@@ -475,6 +589,19 @@ export class CameraController {
       }
     });
 
+    // Mouse wheel in First Person adjusts Blender-style Walk/Fly speed smoothly (1..35 m/s)
+    this.domElement.addEventListener(
+      'wheel',
+      (e) => {
+        if (this.navMode !== 'walk' || this.viewMode !== 'perspective') return;
+        e.preventDefault();
+        if (e.deltaY === 0) return;
+        const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
+        this.setFpSpeed(this.fpSpeed * factor);
+      },
+      { passive: false }
+    );
+
     this.domElement.addEventListener('mousedown', (e) => {
       if (this.viewMode !== 'perspective') return;
 
@@ -487,6 +614,7 @@ export class CameraController {
       if (this.navMode === 'walk' && e.button === 0) {
         this._tween = null;
         this._draggingWalk = true;
+        this._dragMovedPx = 0;
         this._lastMouseX = e.clientX;
         this._lastMouseY = e.clientY;
       }
@@ -496,8 +624,17 @@ export class CameraController {
       if (e.button === 1 || this._draggingPov) {
         this._endPovDrag();
       }
-      if (e.button === 0 || !this._draggingPov) {
+      if (e.button === 0) {
+        const wasQuickClickOnCanvas =
+          this._draggingWalk &&
+          this._dragMovedPx < 5 &&
+          this.navMode === 'walk' &&
+          this.viewMode === 'perspective' &&
+          e.target === this.domElement;
         this._draggingWalk = false;
+        if (wasQuickClickOnCanvas) {
+          this.requestPointerLock();
+        }
       }
     });
 
@@ -505,8 +642,12 @@ export class CameraController {
       if (this.viewMode !== 'perspective') return;
 
       if (this._draggingPov) {
-        const dx = e.clientX - this._lastMouseX;
-        const dy = e.clientY - this._lastMouseY;
+        let dx = e.clientX - this._lastMouseX;
+        let dy = e.clientY - this._lastMouseY;
+        if (dx === 0 && dy === 0 && (e.movementX || e.movementY)) {
+          dx = e.movementX;
+          dy = e.movementY;
+        }
         this._lastMouseX = e.clientX;
         this._lastMouseY = e.clientY;
         this._updatePovDrag(dx, dy);
@@ -518,36 +659,52 @@ export class CameraController {
       const isLocked = document.pointerLockElement === this.domElement;
       if (!isLocked && !this._draggingWalk) return;
 
-      const dx = isLocked ? e.movementX : e.clientX - this._lastMouseX;
-      const dy = isLocked ? e.movementY : e.clientY - this._lastMouseY;
+      let dx = isLocked ? e.movementX : e.clientX - this._lastMouseX;
+      let dy = isLocked ? e.movementY : e.clientY - this._lastMouseY;
+      if (!isLocked && dx === 0 && dy === 0 && (e.movementX || e.movementY)) {
+        dx = e.movementX;
+        dy = e.movementY;
+      }
       this._lastMouseX = e.clientX;
       this._lastMouseY = e.clientY;
+      this._dragMovedPx += Math.hypot(dx, dy);
 
-      const sensitivity = isLocked ? 0.0022 : 0.0042;
+      const sensitivity = isLocked ? 0.0024 : 0.0042;
       this.walkYaw -= dx * sensitivity;
       this.walkPitch = THREE.MathUtils.clamp(this.walkPitch - dy * sensitivity, -MAX_POV_PITCH, MAX_POV_PITCH);
       this._applyWalkOrientation();
       this.onCameraChange();
     });
 
-    // Optional double-click pointer lock in Walkthrough mode
-    this.domElement.addEventListener('dblclick', () => {
-      if (this.navMode === 'walk' && this.viewMode === 'perspective') {
-        if (document.pointerLockElement === this.domElement) {
-          document.exitPointerLock?.();
-        } else {
-          this.domElement.requestPointerLock?.();
-        }
-      }
-    });
-
     window.addEventListener('keydown', (e) => {
       if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-      if (
-        ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'].includes(
-          e.code
-        )
-      ) {
+
+      const navKeys = [
+        'KeyW',
+        'KeyA',
+        'KeyS',
+        'KeyD',
+        'ArrowUp',
+        'ArrowDown',
+        'ArrowLeft',
+        'ArrowRight',
+        'ShiftLeft',
+        'ShiftRight',
+        'AltLeft',
+        'AltRight',
+      ];
+      const flyKeys = ['KeyE', 'KeyQ', 'KeyC', 'Space'];
+
+      if (navKeys.includes(e.code)) {
+        if (e.code.startsWith('Arrow')) {
+          e.preventDefault();
+        }
+        this._tween = null;
+        this.keys.add(e.code);
+      } else if (this.navMode === 'walk' && this.fpSubmode === 'fly' && flyKeys.includes(e.code)) {
+        if (e.code === 'Space') {
+          e.preventDefault();
+        }
         this._tween = null;
         this.keys.add(e.code);
       }

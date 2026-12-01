@@ -789,6 +789,502 @@ def build_floor_slab():
     }
 
 
+def build_furniture():
+    """
+    Exact 3D furniture & fixture catalog extracted directly from CAD vector geometry
+    (cross-checked against colored floor plan).
+    Convention matching src/furnitureBuilder.js:
+      - rotationDeg: clockwise in top-down XZ plan
+      - At rotationDeg=0: back/wall/headboard is at -Z (North), front/facing is at +Z (South),
+        width runs along X, depth runs along Z.
+    """
+    return [
+        # =====================================================================
+        # LIVING ROOM
+        # =====================================================================
+        {
+            "id": "furn_living_l_sofa",
+            "room": "living_dining",
+            "kind": "l_sofa",
+            "center": [-6.547, 4.849],
+            "width": 4.005,
+            "depth": 2.506,
+            "height": 0.84,
+            "rotationDeg": 0,
+            "polygon": [
+                [-8.550, 3.596],
+                [-7.652, 3.596],
+                [-7.652, 5.196],
+                [-4.545, 5.196],
+                [-4.545, 6.102],
+                [-8.550, 6.102],
+            ],
+            "colorHint": "warm_linen",
+        },
+        {
+            "id": "furn_living_coffee_table",
+            "room": "living_dining",
+            "kind": "coffee_table",
+            "shape": "oval",
+            "center": [-6.306, 4.324],
+            "width": 1.76,
+            "depth": 0.88,
+            "height": 0.40,
+            "rotationDeg": 0,
+            "colorHint": "warm_oak",
+        },
+        {
+            "id": "furn_living_armchair_north",
+            "room": "living_dining",
+            "kind": "armchair",
+            "center": [-3.838, 3.756],
+            "width": 0.72,
+            "depth": 0.74,
+            "height": 0.78,
+            "rotationDeg": 73,
+            "colorHint": "warm_taupe",
+        },
+        {
+            "id": "furn_living_armchair_south",
+            "room": "living_dining",
+            "kind": "armchair",
+            "center": [-3.914, 4.806],
+            "width": 0.72,
+            "depth": 0.74,
+            "height": 0.78,
+            "rotationDeg": 125,
+            "colorHint": "warm_taupe",
+        },
+        {
+            "id": "furn_living_tv_console",
+            "room": "living_dining",
+            "kind": "tv_console",
+            "center": [-6.818, 2.34],
+            "width": 1.72,
+            "depth": 0.40,
+            "height": 0.50,
+            "rotationDeg": 0,
+            "colorHint": "walnut",
+        },
+
+        # =====================================================================
+        # DINING AREA (Table + 6 Chairs)
+        # =====================================================================
+        {
+            "id": "furn_dining_table",
+            "room": "living_dining",
+            "kind": "dining_table",
+            "center": [-1.709, 5.221],
+            "width": 1.00,
+            "depth": 2.00,
+            "height": 0.76,
+            "rotationDeg": 0,
+            "colorHint": "warm_oak",
+        },
+        {
+            "id": "furn_dining_chair_w1",
+            "room": "living_dining",
+            "kind": "chair",
+            "center": [-2.35, 4.569],
+            "width": 0.44,
+            "depth": 0.44,
+            "height": 0.84,
+            "rotationDeg": 270,
+            "colorHint": "warm_oak",
+        },
+        {
+            "id": "furn_dining_chair_w2",
+            "room": "living_dining",
+            "kind": "chair",
+            "center": [-2.35, 5.221],
+            "width": 0.44,
+            "depth": 0.44,
+            "height": 0.84,
+            "rotationDeg": 270,
+            "colorHint": "warm_oak",
+        },
+        {
+            "id": "furn_dining_chair_w3",
+            "room": "living_dining",
+            "kind": "chair",
+            "center": [-2.35, 5.873],
+            "width": 0.44,
+            "depth": 0.44,
+            "height": 0.84,
+            "rotationDeg": 270,
+            "colorHint": "warm_oak",
+        },
+        {
+            "id": "furn_dining_chair_e1",
+            "room": "living_dining",
+            "kind": "chair",
+            "center": [-1.07, 4.569],
+            "width": 0.44,
+            "depth": 0.44,
+            "height": 0.84,
+            "rotationDeg": 90,
+            "colorHint": "warm_oak",
+        },
+        {
+            "id": "furn_dining_chair_e2",
+            "room": "living_dining",
+            "kind": "chair",
+            "center": [-1.07, 5.221],
+            "width": 0.44,
+            "depth": 0.44,
+            "height": 0.84,
+            "rotationDeg": 90,
+            "colorHint": "warm_oak",
+        },
+        {
+            "id": "furn_dining_chair_e3",
+            "room": "living_dining",
+            "kind": "chair",
+            "center": [-1.07, 5.873],
+            "width": 0.44,
+            "depth": 0.44,
+            "height": 0.84,
+            "rotationDeg": 90,
+            "colorHint": "warm_oak",
+        },
+
+        # =====================================================================
+        # KITCHEN (L-Counter, Cooktop, Sink, Fridge, Pantry, 200x60 Island + Stools)
+        # =====================================================================
+        {
+            "id": "furn_kitchen_l_counter",
+            "room": "kitchen",
+            "kind": "kitchen_counter",
+            "center": [2.347, 5.970],
+            "width": 4.995,
+            "depth": 1.905,
+            "height": 0.90,
+            "rotationDeg": 0,
+            "polygon": [
+                [-0.1507, 6.2710],
+                [4.0488, 6.2710],
+                [4.0488, 5.0179],
+                [4.8447, 5.0179],
+                [4.8447, 6.9229],
+                [-0.1507, 6.9229],
+            ],
+            "colorHint": "matte_cream_stone",
+        },
+        {
+            "id": "furn_kitchen_cooktop",
+            "room": "kitchen",
+            "kind": "cooktop",
+            "center": [0.870, 6.572],
+            "width": 0.703,
+            "depth": 0.500,
+            "height": 0.02,
+            "elevation": 0.905,
+            "rotationDeg": 0,
+            "colorHint": "black_glass",
+        },
+        {
+            "id": "furn_kitchen_sink",
+            "room": "kitchen",
+            "kind": "sink",
+            "center": [3.156, 6.584],
+            "width": 0.601,
+            "depth": 0.525,
+            "height": 0.28,
+            "elevation": 0.905,
+            "rotationDeg": 180,
+            "colorHint": "stainless",
+        },
+        {
+            "id": "furn_kitchen_fridge",
+            "room": "kitchen",
+            "kind": "fridge",
+            "center": [4.365, 4.468],
+            "width": 0.897,
+            "depth": 0.796,
+            "height": 2.05,
+            "rotationDeg": 90,
+            "colorHint": "brushed_stainless",
+        },
+        {
+            "id": "furn_kitchen_pantry",
+            "room": "kitchen",
+            "kind": "wardrobe",
+            "center": [4.447, 3.617],
+            "width": 0.601,
+            "depth": 0.796,
+            "height": 2.35,
+            "rotationDeg": 90,
+            "colorHint": "matte_cream",
+        },
+        {
+            "id": "furn_kitchen_island",
+            "room": "kitchen",
+            "kind": "kitchen_island",
+            "center": [1.848, 4.870],
+            "width": 1.998,
+            "depth": 0.601,
+            "height": 0.90,
+            "rotationDeg": 0,
+            "colorHint": "warm_oak_stone",
+        },
+        {
+            "id": "furn_kitchen_stool_north",
+            "room": "kitchen",
+            "kind": "bar_stool",
+            "center": [1.145, 4.38],
+            "width": 0.42,
+            "depth": 0.42,
+            "height": 0.66,
+            "rotationDeg": 0,
+            "colorHint": "warm_oak",
+        },
+        {
+            "id": "furn_kitchen_stool_south",
+            "room": "kitchen",
+            "kind": "bar_stool",
+            "center": [1.145, 5.36],
+            "width": 0.42,
+            "depth": 0.42,
+            "height": 0.66,
+            "rotationDeg": 180,
+            "colorHint": "warm_oak",
+        },
+
+        # =====================================================================
+        # MASTER SUITE (180cm Double Bed, 2 Nightstands, 270cm Wardrobe)
+        # =====================================================================
+        {
+            "id": "furn_master_bed",
+            "room": "master_suite",
+            "kind": "double_bed",
+            "center": [-1.052, -5.481],
+            "width": 1.803,
+            "depth": 1.998,
+            "height": 1.10,
+            "rotationDeg": 0,
+            "colorHint": "warm_linen",
+        },
+        {
+            "id": "furn_master_nightstand_w",
+            "room": "master_suite",
+            "kind": "nightstand",
+            "center": [-2.305, -6.31],
+            "width": 0.66,
+            "depth": 0.34,
+            "height": 0.50,
+            "rotationDeg": 0,
+            "colorHint": "warm_oak",
+        },
+        {
+            "id": "furn_master_nightstand_e",
+            "room": "master_suite",
+            "kind": "nightstand",
+            "center": [0.196, -6.31],
+            "width": 0.66,
+            "depth": 0.34,
+            "height": 0.50,
+            "rotationDeg": 0,
+            "colorHint": "warm_oak",
+        },
+        {
+            "id": "furn_master_wardrobe",
+            "room": "master_suite",
+            "kind": "wardrobe",
+            "center": [-1.552, -2.805],
+            "width": 2.701,
+            "depth": 0.643,
+            "height": 2.45,
+            "rotationDeg": 180,
+            "colorHint": "matte_cream",
+        },
+
+        # =====================================================================
+        # MASTER BATHROOM (Shower 120x110, Vanity, Toilet)
+        # =====================================================================
+        {
+            "id": "furn_master_bath_shower",
+            "room": "master_bath",
+            "kind": "shower",
+            "center": [1.898, -5.930],
+            "width": 1.202,
+            "depth": 1.101,
+            "height": 2.05,
+            "rotationDeg": 0,
+            "colorHint": "glass_stone",
+        },
+        {
+            "id": "furn_master_bath_vanity",
+            "room": "master_bath",
+            "kind": "vanity",
+            "center": [2.250, -4.630],
+            "width": 1.295,
+            "depth": 0.500,
+            "height": 0.85,
+            "rotationDeg": 90,
+            "colorHint": "warm_oak_ceramic",
+        },
+        {
+            "id": "furn_master_bath_toilet",
+            "room": "master_bath",
+            "kind": "toilet",
+            "center": [2.165, -3.432],
+            "width": 0.40,
+            "depth": 0.668,
+            "height": 0.80,
+            "rotationDeg": 90,
+            "colorHint": "ceramic",
+        },
+
+        # =====================================================================
+        # MAMAD (Bed in NW Corner + 140cm Wardrobe along South Wall)
+        # =====================================================================
+        {
+            "id": "furn_mamad_bed",
+            "room": "mamad",
+            "kind": "single_bed",
+            "center": [3.698, -5.781],
+            "width": 1.194,
+            "depth": 2.007,
+            "height": 1.00,
+            "rotationDeg": 270,
+            "colorHint": "warm_linen",
+        },
+        {
+            "id": "furn_mamad_wardrobe",
+            "room": "mamad",
+            "kind": "wardrobe",
+            "center": [3.397, -3.555],
+            "width": 1.406,
+            "depth": 0.652,
+            "height": 2.40,
+            "rotationDeg": 180,
+            "colorHint": "matte_cream",
+        },
+
+        # =====================================================================
+        # UTILITY / LAUNDRY & MAIN BATHROOM
+        # =====================================================================
+        {
+            "id": "furn_utility_washer_dryer",
+            "room": "utility_laundry",
+            "kind": "washer_dryer",
+            "center": [6.165, -5.790],
+            "width": 1.278,
+            "depth": 0.593,
+            "height": 0.85,
+            "rotationDeg": 270,
+            "colorHint": "white_appliance",
+        },
+        {
+            "id": "furn_main_bath_shower",
+            "room": "main_bath",
+            "kind": "shower",
+            "center": [6.246, -4.130],
+            "width": 1.702,
+            "depth": 0.906,
+            "height": 2.05,
+            "rotationDeg": 270,
+            "colorHint": "glass_stone",
+        },
+        {
+            "id": "furn_main_bath_toilet",
+            "room": "main_bath",
+            "kind": "toilet",
+            "center": [8.117, -3.584],
+            "width": 0.40,
+            "depth": 0.668,
+            "height": 0.80,
+            "rotationDeg": 90,
+            "colorHint": "ceramic",
+        },
+        {
+            "id": "furn_main_bath_vanity",
+            "room": "main_bath",
+            "kind": "vanity",
+            "center": [8.050, -2.479],
+            "width": 1.397,
+            "depth": 0.500,
+            "height": 0.85,
+            "rotationDeg": 90,
+            "colorHint": "warm_oak_ceramic",
+        },
+
+        # =====================================================================
+        # BEDROOM 1 (2 Single Beds + 140cm Wardrobe)
+        # =====================================================================
+        {
+            "id": "furn_bed1_bed_north",
+            "room": "bedroom_1",
+            "kind": "single_bed",
+            "center": [7.647, -1.230],
+            "width": 0.897,
+            "depth": 1.998,
+            "height": 0.98,
+            "rotationDeg": 90,
+            "colorHint": "warm_linen",
+        },
+        {
+            "id": "furn_bed1_bed_south",
+            "room": "bedroom_1",
+            "kind": "single_bed",
+            "center": [7.647, 0.670],
+            "width": 0.906,
+            "depth": 1.998,
+            "height": 0.98,
+            "rotationDeg": 90,
+            "colorHint": "warm_linen",
+        },
+        {
+            "id": "furn_bed1_wardrobe",
+            "room": "bedroom_1",
+            "kind": "wardrobe",
+            "center": [4.925, 0.421],
+            "width": 1.405,
+            "depth": 0.652,
+            "height": 2.40,
+            "rotationDeg": 270,
+            "colorHint": "matte_cream",
+        },
+
+        # =====================================================================
+        # GUEST WC & HALLWAY CONSOLE BENCH
+        # =====================================================================
+        {
+            "id": "furn_guest_wc_toilet",
+            "room": "guest_wc",
+            "kind": "toilet",
+            "center": [1.166, -0.629],
+            "width": 0.38,
+            "depth": 0.668,
+            "height": 0.80,
+            "rotationDeg": 90,
+            "colorHint": "ceramic",
+        },
+        {
+            "id": "furn_guest_wc_vanity",
+            "room": "guest_wc",
+            "kind": "vanity",
+            "center": [0.696, -1.023],
+            "width": 0.44,
+            "depth": 0.31,
+            "height": 0.85,
+            "rotationDeg": 0,
+            "colorHint": "warm_oak_ceramic",
+        },
+        {
+            "id": "furn_hallway_console",
+            "room": "hallway",
+            "kind": "desk",
+            "center": [2.893, -0.980],
+            "width": 2.58,
+            "depth": 0.58,
+            "height": 0.76,
+            "rotationDeg": 180,
+            "colorHint": "warm_oak",
+        },
+    ]
+
+
 def build_camera_presets():
     return [
         {"id": "overview", "name": "Exterior Overview", "pos": [-13.5, 11.5, 13.5], "target": [0.0, 0.8, 0.0]},
@@ -1050,6 +1546,7 @@ def main():
     rooms = build_rooms()
     stairs = build_stairs()
     floor_slab = build_floor_slab()
+    furniture = build_furniture()
     camera_presets = build_camera_presets()
 
     total_openings = sum(len(w.get("openings", [])) for w in walls)
@@ -1067,11 +1564,28 @@ def main():
             "slabThickness": 0.15,
             "scaleSource": "1:100 CAD vector PDF (25.4/7200 m/pt calibrated to 2501cm lot & room dims)",
             "site": {
-                "lat": 32.967131364182585,
-                "lon": 35.09617743148393,
-                "northAngleDeg": -16.13,
+                "lat": 32.96720389,
+                "lon": 35.09612136,
+                "northAngleDeg": -16.17,
+                "elevationM": 18.74,
+                "gush": 19959,
+                "helka": 297,
+                "migrash": 4,
                 "timezone": "Asia/Jerusalem",
-                "locationLabel": "32.97°N, 35.10°E",
+                "locationLabel": "Gush 19959 · Helka 297 · Lot 4",
+                "cadElevationM": 18.74,
+                "cadParcelPolygon": [
+                    [-12.0633, -9.7818],
+                    [12.9473, -9.7818],
+                    [13.0573, 10.2164],
+                    [-11.9363, 10.2164],
+                ],
+                "cadRoadPolygon": [
+                    [15.2079, -13.5918],
+                    [20.9906, -13.5918],
+                    [21.1430, 13.1967],
+                    [15.3687, 13.1967],
+                ],
             },
             "planImage": {
                 "cadUrl": "plan-cad.png",
@@ -1092,6 +1606,7 @@ def main():
         "rooms": rooms,
         "stairs": stairs,
         "floorSlab": floor_slab,
+        "furniture": furniture,
         "cameraPresets": camera_presets,
     }
 

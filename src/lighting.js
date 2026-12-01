@@ -61,6 +61,7 @@ export class LightingSystem {
     this.shadowsEnabled = true;
     this.interiorLightsEnabled = true;
     this.renderMode = 'realistic';
+    this.worldMode = 'real-world'; // 'real-world' | 'google-3d-tiles' | 'lawn'
 
     this.site = { ...DEFAULT_SITE };
     this.sunDate = getTodayIsoDate();
@@ -71,11 +72,13 @@ export class LightingSystem {
     this.scene.environment = this.envTexture;
     this.scene.environmentIntensity = 0.65;
 
-    // Sky & fog defaults (smooth linear horizon blend so yard melts cleanly into sky)
+    // Sky & fog defaults (lawn uses near horizon fade; real-world uses far atmospheric aerial perspective)
     this.realisticBg = new THREE.Color(0xdbe6f0);
     this.sketchBg = new THREE.Color(0xf5f6f8);
     this.criticBg = new THREE.Color(0xffffff);
-    this.realisticFog = new THREE.Fog(0xdbe6f0, 36, 118);
+    this.lawnFog = new THREE.Fog(0xdbe6f0, 36, 118);
+    this.worldFog = new THREE.FogExp2(0xdbe6f0, 0.00045);
+    this.realisticFog = this.worldFog;
 
     this.root = new THREE.Group();
     this.root.name = 'lightingRoot';
@@ -219,6 +222,12 @@ export class LightingSystem {
     this.applyState();
   }
 
+  setWorldMode(mode) {
+    this.worldMode = mode || 'real-world';
+    this.realisticFog = this.worldMode === 'lawn' ? this.lawnFog : this.worldFog;
+    this.applyState();
+  }
+
   updateSun() {
     this.solarInfo = computeSolarPosition({
       lat: this.site.lat,
@@ -305,7 +314,8 @@ export class LightingSystem {
       pt.intensity = this._targetInteriorIntensity;
     }
 
-    this.realisticFog.color.copy(this.realisticBg);
+    this.lawnFog.color.copy(this.realisticBg);
+    this.worldFog.color.copy(this.realisticBg);
     if (this.renderMode === 'realistic') {
       this.scene.background = this.realisticBg;
     }

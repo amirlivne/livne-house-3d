@@ -3,6 +3,8 @@ import { FALLBACK_HOUSE_PLAN } from './fallbackPlan.js';
 import { MaterialLibrary } from './materials.js';
 import { LightingSystem } from './lighting.js';
 import { HouseBuilder } from './houseBuilder.js';
+import { FurnitureBuilder } from './furnitureBuilder.js';
+import { WorldManager } from './world/worldManager.js';
 import { CameraController } from './controls.js';
 import { BEVMinimap } from './minimap.js';
 import { HudController } from './ui.js';
@@ -16,6 +18,7 @@ import {
 } from './solar.js';
 
 const BOOKMARKS_STORAGE_KEY = 'livne_house_3d_bookmarks_v1';
+const GMAPS_KEY_STORAGE_KEY = 'livne_house_3d_gmaps_key';
 
 function getTodayIsoDate() {
   const now = new Date();
@@ -27,6 +30,8 @@ class LivneHouseApp {
     this.canvas = document.getElementById('scene-canvas');
     this.params = new URLSearchParams(window.location.search);
 
+    const savedGmapsKey = this._readInitialGmapsKey();
+
     this.state = {
       currentPlanId: null,
       currentPlanLabel: 'First Floor',
@@ -34,11 +39,19 @@ class LivneHouseApp {
       viewMode: 'perspective',
       renderMode: 'realistic',
       navMode: 'orbit',
+      fpSubmode: 'walk',
+      fpSpeed: 4.0,
+      pointerLocked: false,
       opacity: 1.0,
       planUnderlay: 'none',
+      furnitureVisible: true,
       ceilingVisible: false,
       ceilingManualOverride: false,
       doorsOpen: true,
+      worldMode: 'real-world',
+      parcelVisible: true,
+      hasGmapsKey: Boolean(savedGmapsKey),
+      googleTilesStatus: '',
       lightingEnabled: true,
       shadowsEnabled: true,
       interiorLightsEnabled: true,
@@ -48,6 +61,7 @@ class LivneHouseApp {
       planLoadedFromServer: false,
     };
 
+    this._gmapsKey = savedGmapsKey;
     this.planData = null;
     this.registry = { defaultPlan: null, plans: [] };
     this.customPlans = [];
@@ -63,6 +77,21 @@ class LivneHouseApp {
 
     this.ready = this._bootstrap();
     window.__HOUSE_APP__.ready = this.ready;
+  }
+
+  _readInitialGmapsKey() {
+    const fromUrl = (this.params.get('gmapsKey') || '').trim();
+    if (fromUrl) {
+      try {
+        window.localStorage?.setItem(GMAPS_KEY_STORAGE_KEY, fromUrl);
+      } catch (_) {}
+      return fromUrl;
+    }
+    try {
+      return (window.localStorage?.getItem(GMAPS_KEY_STORAGE_KEY) || '').trim();
+    } catch (_) {
+      return '';
+    }
   }
 
   _initRenderer() {
@@ -88,13 +117,32 @@ class LivneHouseApp {
   _initModules() {
     this.materialLib = new MaterialLibrary();
     this.lighting = new LightingSystem(this.scene, this.renderer);
+    this.lighting.setWorldMode(this.state.worldMode);
     this.lighting.setSunDate(this.state.sunDate);
     this.lighting.setSunTime(this.state.sunTime);
 
     this.houseBuilder = new HouseBuilder(this.scene, this.materialLib, this.renderer);
+    this.houseBuilder.setGroundVisible(this.state.worldMode === 'lawn');
+
+    this.furnitureBuilder = new FurnitureBuilder(this.materialLib);
 
     this.cameraCtrl = new CameraController(this.canvas, {
       onCameraChange: () => this.renderOnce(),
+      onPointerLockChange: (locked) => {
+        this.state.pointerLocked = Boolean(locked);
+        this.hud?.syncState(this.state);
+      },
+      onSpeedChange: (speed) => {
+        this.state.fpSpeed = speed;
+        this.hud?.showToast(`Move speed: ${speed.toFixed(1)} m/s`, 1100);
+      },
+      getGroundHeight: (x, z) => this._sampleGroundHeight(x, z),
+    });
+
+    this.worldManager = new WorldManager(this.scene, this.renderer, this.cameraCtrl.perspCamera);
+    this.worldManager.onStatusChange((status) => {
+      this.state.googleTilesStatus = status?.message || '';
+      this.hud?.syncState(this.state);
     });
 
     this.minimap = new BEVMinimap(
@@ -109,6 +157,9 @@ class LivneHouseApp {
     );
 
     this.hud = new HudController(this);
+    if (this._gmapsKey && this.hud.els.inputGmapsKey) {
+      this.hud.els.inputGmapsKey.value = this._gmapsKey;
+    }
     this.hud.setHudVisible(this.state.hudVisible);
     this.hud.syncState(this.state);
 
@@ -158,9 +209,6 @@ class LivneHouseApp {
     return null;
   }
 
-  /**
-   * Loads the versioned plan snapshot registry from ./plans/index.json
-   */
   async _fetchPlanRegistry() {
     const hit = await this._fetchJsonFirstOk(['./plans/index.json', './public/plans/index.json']);
     if (hit?.json && Array.isArray(hit.json.plans) && hit.json.plans.length > 0) {
@@ -208,6 +256,21 @@ class LivneHouseApp {
   _applyUrlStateParams() {
     const p = this.params;
 
+    const world = p.get('world');
+    if (world === 'real-world' || world === 'google-3d-tiles' || world === 'lawn') {
+      this.setWorldMode(world);
+    }
+
+    const parcel = p.get('parcel');
+    if (parcel === '0' || parcel === '1') {
+      this.setParcelOverlayVisible(parcel === '1');
+    }
+
+    const furn = p.get('furn');
+    if (furn === '0' || furn === '1') {
+      this.setFurnitureVisible(furn === '1');
+    }
+
     const style = p.get('style');
     if (style === 'realistic' || style === 'sketch') {
       this.setRenderMode(style);
@@ -217,7 +280,6 @@ class LivneHouseApp {
     if (op !== null && op !== '') {
       const opNum = Number(op);
       if (Number.isFinite(opNum)) {
-        // Accept either 0..100 integer percent or 0..1 fraction
         const frac = opNum > 1 ? opNum / 100 : opNum;
         this.setOpacity(frac);
       }
@@ -261,9 +323,8 @@ class LivneHouseApp {
       }
     }
 
-    // Apply nav mode before cam and explicit ceil so custom camera & ceiling flags win cleanly
     const nav = p.get('nav');
-    if (nav === 'orbit' || nav === 'walk') {
+    if (nav === 'orbit' || nav === 'walk' || nav === 'fp-walk' || nav === 'fp-fly') {
       this.setNavigationMode(nav);
     }
 
@@ -283,6 +344,22 @@ class LivneHouseApp {
     }
   }
 
+  _syncLightingAndWorld() {
+    this.lighting.setWorldMode(this.state.worldMode);
+    this.lighting.applyState();
+    this.houseBuilder.setGroundVisible(this.state.worldMode === 'lawn');
+
+    this.worldManager.setWorldMode(this.state.worldMode);
+    this.worldManager.setParcelOverlayVisible(this.state.parcelVisible);
+    this.worldManager.setRenderStyle(this.state.renderMode);
+    this.worldManager.updateSun(this.lighting.getSolarInfo());
+
+    // Restore crisp studio lawn fog & background when in Lawn mode (or when Lighting is OFF)
+    if (this.state.worldMode === 'lawn' || (!this.state.lightingEnabled && this.state.renderMode === 'realistic')) {
+      this.lighting.applyState();
+    }
+  }
+
   async _bootstrap() {
     this.registry = await this._fetchPlanRegistry();
 
@@ -291,8 +368,11 @@ class LivneHouseApp {
 
     await this.loadPlan(targetPlanId, { preserveCamera: false, updateUrl: false });
 
-    // Restore all shareable URL parameters (cam, nav, view, style, op, underlay, ceil, doors, light, shadows, int, date, time)
     this._applyUrlStateParams();
+
+    if (this._gmapsKey && this.state.worldMode === 'google-3d-tiles') {
+      await this.worldManager.setGoogleMapsApiKey(this._gmapsKey);
+    }
 
     this.renderOnce();
     await new Promise((r) => requestAnimationFrame(() => r()));
@@ -306,16 +386,11 @@ class LivneHouseApp {
     return this.loadPlan(id, { preserveCamera: false, updateUrl: false });
   }
 
-  /**
-   * Loads a plan snapshot by ID (from index.json, custom JSON, or saved bookmark).
-   * Preserves current camera pose & rendering settings when switching snapshots in-place.
-   */
   async loadPlan(planId, { preserveCamera = true, updateUrl = true } = {}) {
     const prevPos = this.cameraCtrl.perspCamera.position.clone();
     const prevTarget = this.cameraCtrl.orbit.target.clone();
     const prevViewMode = this.state.viewMode;
 
-    // 1. Check Saved Bookmarks first
     const bookmark = this.bookmarks.find((b) => b.id === planId);
     if (bookmark) {
       await this._applyLoadedPlan(bookmark.planData, {
@@ -331,7 +406,6 @@ class LivneHouseApp {
       return this.getState();
     }
 
-    // 2. Check Custom Loaded JSON plans
     const custom = this.customPlans.find((c) => c.id === planId);
     if (custom) {
       await this._applyLoadedPlan(custom.planData, {
@@ -347,7 +421,6 @@ class LivneHouseApp {
       return this.getState();
     }
 
-    // 3. Look up registered snapshot in index.json
     let entry = this.registry.plans.find((p) => p.id === planId);
     if (!entry && this.registry.plans.length > 0) {
       entry = this.registry.plans.find((p) => p.id === this.registry.defaultPlan) || this.registry.plans[0];
@@ -447,6 +520,10 @@ class LivneHouseApp {
     return this.registry.plans.map((p) => ({ ...p }));
   }
 
+  getSiteInfo() {
+    return this.worldManager.getSiteInfo();
+  }
+
   _getCurrentCameraPoseVectors() {
     const p = this.cameraCtrl.perspCamera.position;
     let t = this.cameraCtrl.orbit.target;
@@ -463,7 +540,7 @@ class LivneHouseApp {
 
   /**
    * Builds a complete shareable URL encoding the exact visualization state:
-   * plan, cam (3 decimals), nav, view, style, op, underlay, ceil, doors, light, shadows, int, date, time.
+   * plan, cam (3 decimals), nav, view, style, op, underlay, ceil, doors, furn, world, parcel, light, shadows, int, date, time.
    */
   getShareUrl() {
     const url = new URL(window.location.href);
@@ -478,13 +555,22 @@ class LivneHouseApp {
     const { pos, target } = this._getCurrentCameraPoseVectors();
     const camVal = [...pos, ...target].map((v) => v.toFixed(3)).join(',');
     url.searchParams.set('cam', camVal);
-    url.searchParams.set('nav', this.state.navMode);
+    const navParam =
+      this.state.navMode === 'walk'
+        ? this.state.fpSubmode === 'fly'
+          ? 'fp-fly'
+          : 'fp-walk'
+        : 'orbit';
+    url.searchParams.set('nav', navParam);
     url.searchParams.set('view', this.state.viewMode);
     url.searchParams.set('style', this.state.renderMode === 'sketch' ? 'sketch' : 'realistic');
     url.searchParams.set('op', String(Math.round(this.state.opacity * 100)));
     url.searchParams.set('underlay', this.state.planUnderlay);
     url.searchParams.set('ceil', this.state.ceilingVisible ? '1' : '0');
     url.searchParams.set('doors', this.state.doorsOpen ? '1' : '0');
+    url.searchParams.set('furn', this.state.furnitureVisible ? '1' : '0');
+    url.searchParams.set('world', this.state.worldMode);
+    url.searchParams.set('parcel', this.state.parcelVisible ? '1' : '0');
     url.searchParams.set('light', this.state.lightingEnabled ? '1' : '0');
     url.searchParams.set('shadows', this.state.shadowsEnabled ? '1' : '0');
     url.searchParams.set('int', this.state.interiorLightsEnabled ? '1' : '0');
@@ -517,6 +603,12 @@ class LivneHouseApp {
 
     this.lighting.configureForPlan(data);
     this.houseBuilder.build(data);
+    this.furnitureBuilder.attachTo(this.houseBuilder.groups.furniture);
+    this.furnitureBuilder.build(data);
+    this.furnitureBuilder.setVisible(this.state.furnitureVisible);
+
+    await this.worldManager.init(this.scene, this.renderer, this.cameraCtrl.perspCamera, data, basePath);
+
     this.minimap.setPlanData(data, basePath);
     this.minimap.setSolarInfo(this.lighting.getSolarInfo());
 
@@ -529,8 +621,9 @@ class LivneHouseApp {
     this.hud.populateSnapshots(this.registry.plans, id, this.bookmarks, this.customPlans);
 
     const ceilH = (data?.meta?.ceilingHeight ?? 3.0).toFixed(1);
+    const siteLabel = data?.meta?.site?.locationLabel || 'Gush 19959 · Helka 297 · Lot 4';
     const subtitle = fromServer
-      ? `${label} · ${ceilH}m · ${data.walls.length} Walls`
+      ? `${siteLabel} · ${ceilH}m`
       : `First Floor · ${ceilH}m Ceiling (Mock Preview)`;
     this.hud.setPlanSubtitle(subtitle);
 
@@ -550,8 +643,10 @@ class LivneHouseApp {
     }
 
     this.setOpacity(this.state.opacity);
-    this.setRenderMode(this.state.renderMode);
+    this.houseBuilder.applyRenderMode(this.state.renderMode);
+    this.furnitureBuilder.applyRenderMode(this.state.renderMode);
     this.setPlanUnderlay(this.state.planUnderlay);
+    this._syncLightingAndWorld();
     this.hud.syncState(this.state);
     this.renderOnce();
   }
@@ -572,6 +667,8 @@ class LivneHouseApp {
     this.state.renderMode = normalized;
     this.lighting.setRenderMode(normalized);
     this.houseBuilder.applyRenderMode(normalized);
+    this.furnitureBuilder.applyRenderMode(normalized);
+    this._syncLightingAndWorld();
     this.hud.syncState(this.state);
     this.renderOnce();
   }
@@ -592,6 +689,13 @@ class LivneHouseApp {
     this.renderOnce();
   }
 
+  setFurnitureVisible(visible) {
+    this.state.furnitureVisible = Boolean(visible);
+    this.furnitureBuilder.setVisible(this.state.furnitureVisible);
+    this.hud.syncState(this.state);
+    this.renderOnce();
+  }
+
   setCeilingVisible(visible) {
     this.state.ceilingVisible = Boolean(visible);
     this.state.ceilingManualOverride = true;
@@ -607,9 +711,45 @@ class LivneHouseApp {
     this.renderOnce();
   }
 
+  setWorldMode(mode) {
+    const normalized =
+      mode === 'google-3d-tiles' || mode === 'lawn' ? mode : 'real-world';
+    this.state.worldMode = normalized;
+    this._syncLightingAndWorld();
+    if (normalized === 'google-3d-tiles' && this._gmapsKey) {
+      this.worldManager.setGoogleMapsApiKey(this._gmapsKey);
+    }
+    this.hud.syncState(this.state);
+    this.renderOnce();
+  }
+
+  setParcelOverlayVisible(visible) {
+    this.state.parcelVisible = Boolean(visible);
+    this.worldManager.setParcelOverlayVisible(this.state.parcelVisible);
+    this.hud.syncState(this.state);
+    this.renderOnce();
+  }
+
+  async setGoogleMapsApiKey(key) {
+    const clean = typeof key === 'string' ? key.trim() : '';
+    this._gmapsKey = clean;
+    this.state.hasGmapsKey = Boolean(clean);
+    try {
+      if (clean) {
+        window.localStorage?.setItem(GMAPS_KEY_STORAGE_KEY, clean);
+      } else {
+        window.localStorage?.removeItem(GMAPS_KEY_STORAGE_KEY);
+      }
+    } catch (_) {}
+    await this.worldManager.setGoogleMapsApiKey(clean);
+    this.hud.syncState(this.state);
+    this.renderOnce();
+  }
+
   setLightingEnabled(enabled) {
     this.state.lightingEnabled = Boolean(enabled);
     this.lighting.setEnabled(this.state.lightingEnabled);
+    this._syncLightingAndWorld();
     this.hud.syncState(this.state);
     this.renderOnce();
   }
@@ -639,6 +779,7 @@ class LivneHouseApp {
     }
     this.state.sunDate = iso;
     this.lighting.setSunDate(iso);
+    this._syncLightingAndWorld();
     this.minimap.setSolarInfo(this.lighting.getSolarInfo());
     this.hud.syncState(this.state);
     this.renderOnce();
@@ -649,6 +790,7 @@ class LivneHouseApp {
     if (parsed === null) return;
     this.state.sunTime = parsed;
     this.lighting.setSunTime(parsed);
+    this._syncLightingAndWorld();
     this.minimap.setSolarInfo(this.lighting.getSolarInfo());
     this.hud.syncState(this.state);
     this.renderOnce();
@@ -658,17 +800,69 @@ class LivneHouseApp {
     return this.lighting.getSolarInfo();
   }
 
-  setNavigationMode(mode) {
-    const normalized = mode === 'walk' ? 'walk' : 'orbit';
-    this.state.navMode = normalized;
-    this.state.viewMode = 'perspective';
-    this.cameraCtrl.setNavMode(normalized);
+  _sampleGroundHeight(x, z) {
+    // Keep indoor house & Helka 297 parcel pad dead-level at y = 0.0
+    if (x >= -12.5 && x <= 13.5 && z >= -10.5 && z <= 10.5) {
+      return 0.0;
+    }
+    if (this.state.worldMode === 'lawn') {
+      return 0.0;
+    }
+    const dem = this.worldManager?.terrainDem;
+    if (!dem || !Array.isArray(dem.heights) || !dem.gridCols || !dem.gridRows) {
+      return 0.0;
+    }
+    const cols = dem.gridCols;
+    const rows = dem.gridRows;
+    const widthM = dem.widthMeters || 1300;
+    const depthM = dem.depthMeters || 1300;
+    const u = THREE.MathUtils.clamp((x / widthM + 0.5) * (cols - 1), 0, cols - 1);
+    const v = THREE.MathUtils.clamp((z / depthM + 0.5) * (rows - 1), 0, rows - 1);
+    const c0 = Math.floor(u);
+    const r0 = Math.floor(v);
+    const c1 = Math.min(cols - 1, c0 + 1);
+    const r1 = Math.min(rows - 1, r0 + 1);
+    const fu = u - c0;
+    const fv = v - r0;
+    const h00 = dem.heights[r0 * cols + c0] ?? 0;
+    const h10 = dem.heights[r0 * cols + c1] ?? 0;
+    const h01 = dem.heights[r1 * cols + c0] ?? 0;
+    const h11 = dem.heights[r1 * cols + c1] ?? 0;
+    const h0 = h00 + (h10 - h00) * fu;
+    const h1 = h01 + (h11 - h01) * fu;
+    return h0 + (h1 - h0) * fv;
+  }
 
-    if (normalized === 'walk' && !this.state.ceilingManualOverride) {
+  setNavigationMode(mode) {
+    let navMode = 'orbit';
+    let fpSubmode = this.state.fpSubmode;
+
+    if (mode === 'fp-fly') {
+      navMode = 'walk';
+      fpSubmode = 'fly';
+    } else if (mode === 'fp-walk' || mode === 'walk') {
+      navMode = 'walk';
+      fpSubmode = mode === 'fp-walk' ? 'walk' : this.state.fpSubmode;
+    }
+
+    this.state.navMode = navMode;
+    this.state.fpSubmode = fpSubmode;
+    this.state.viewMode = 'perspective';
+    this.cameraCtrl.setNavMode(mode, { submode: fpSubmode });
+
+    if (navMode === 'walk' && fpSubmode === 'walk' && !this.state.ceilingManualOverride) {
       this.state.ceilingVisible = true;
       this.houseBuilder.setCeilingVisible(true);
     }
 
+    this.hud.syncState(this.state);
+    this.renderOnce();
+  }
+
+  setFpSubmode(submode) {
+    const normalized = submode === 'fly' ? 'fly' : 'walk';
+    this.state.fpSubmode = normalized;
+    this.cameraCtrl.setFpSubmode(normalized);
     this.hud.syncState(this.state);
     this.renderOnce();
   }
@@ -738,16 +932,19 @@ class LivneHouseApp {
       cameraTarget: target.map((v) => Number(v.toFixed(3))),
       minimapPose: pose,
       solarInfo: this.getSolarInfo(),
+      siteInfo: this.getSiteInfo(),
       worldBounds: this.planData?.meta?.planImage?.worldBounds || null,
       wallCount: this.planData?.walls?.length || 0,
       roomCount: this.planData?.rooms?.length || 0,
       stairCount: this.planData?.stairs?.length || 0,
+      furnitureCount: this.planData?.furniture?.length || 0,
       presets: (this.planData?.cameraPresets || []).map((p) => p.id),
       availablePlans: this.getAvailablePlans(),
     };
   }
 
   renderOnce() {
+    this.worldManager.update(this.cameraCtrl.activeCamera);
     this.renderer.render(this.scene, this.cameraCtrl.activeCamera);
     this.minimap.render(this.cameraCtrl.getMinimapPose(), this.lighting.getSolarInfo());
   }
@@ -768,13 +965,18 @@ class LivneHouseApp {
       getCurrentPlanId: () => this.getCurrentPlanId(),
       getAvailablePlans: () => this.getAvailablePlans(),
       getShareUrl: () => this.getShareUrl(),
+      getSiteInfo: () => this.getSiteInfo(),
       loadCustomPlanJson: (json, label) => this.loadCustomPlanJson(json, label),
       setViewMode: (mode) => this.setViewMode(mode),
       setRenderMode: (mode) => this.setRenderMode(mode),
       setOpacity: (val) => this.setOpacity(val),
       setPlanUnderlay: (mode) => this.setPlanUnderlay(mode),
+      setFurnitureVisible: (val) => this.setFurnitureVisible(val),
       setCeilingVisible: (val) => this.setCeilingVisible(val),
       setDoorsOpen: (val) => this.setDoorsOpen(val),
+      setWorldMode: (mode) => this.setWorldMode(mode),
+      setParcelOverlayVisible: (val) => this.setParcelOverlayVisible(val),
+      setGoogleMapsApiKey: (key) => this.setGoogleMapsApiKey(key),
       setLightingEnabled: (val) => this.setLightingEnabled(val),
       setShadowsEnabled: (val) => this.setShadowsEnabled(val),
       setInteriorLightsEnabled: (val) => this.setInteriorLightsEnabled(val),
@@ -782,6 +984,8 @@ class LivneHouseApp {
       setSunTime: (hour) => this.setSunTime(hour),
       getSolarInfo: () => this.getSolarInfo(),
       setNavigationMode: (mode) => this.setNavigationMode(mode),
+      setFpSubmode: (submode) => this.setFpSubmode(submode),
+      setFpSpeed: (speed) => this.cameraCtrl.setFpSpeed(speed),
       goToPreset: (id) => this.goToPreset(id, { animate: false }),
       setCamera: (pos, target) => this.setCamera(pos, target),
       setHudVisible: (val) => this.setHudVisible(val),
