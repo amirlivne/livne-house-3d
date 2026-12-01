@@ -423,6 +423,9 @@ export class WorldManager {
       roughness: 0.94,
       metalness: 0.0,
       envMapIntensity: 0.35,
+      polygonOffset: true,
+      polygonOffsetFactor: 2,
+      polygonOffsetUnits: 2,
     });
 
     this._terrainSketchMat = new THREE.MeshBasicMaterial({

@@ -25,6 +25,7 @@ critic/report.json
 scripts/verify_overlay_*.png
 scripts/verify_north_arrow.png
 scripts/verify_furniture_overlay*.png
+scripts/verify_full_parcel_overlay*.png
 scripts/geo/verify_*.png
 
 # Local env files

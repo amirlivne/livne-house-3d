@@ -122,7 +122,7 @@ export class CameraController {
     let halfW = planW * 0.5;
     let halfH = planH * 0.5;
 
-    if (Math.abs(viewAspect - planAspect) > 0.015) {
+    if (Math.abs(viewAspect - planAspect) > 0.003) {
       if (viewAspect > planAspect) {
         halfW = halfH * viewAspect;
       } else {

@@ -208,13 +208,9 @@ window.__RUN_ALIGNMENT_ANALYSIS__ = async function ({
     return dst;
   }
 
-  // Clean noise: 1px open on brown core + keep touching dark CAD border pixels
-  const opened = dilate(erode(rawWall2D, 1), 1);
-  const openedDil = dilate(opened, 3);
-  const wall2D = new Uint8Array(N);
-  for (let i = 0; i < N; i++) {
-    if (rawWithBorder[i] && openedDil[i]) wall2D[i] = 1;
-  }
+  // Clean noise without eroding thin 10cm walls (only 4px wide at 40 px/m):
+  // rely on tight brown wall color match inside red building envelope + connected-component filter
+  const wall2D = new Uint8Array(rawWithBorder);
 
   // Remove small connected components (< 25 px, e.g. stray dots or tree leaf tips)
   const visited = new Uint8Array(N);

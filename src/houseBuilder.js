@@ -262,8 +262,8 @@ export class HouseBuilder {
       maxZ: imgMeta.heightMeters / 2,
     };
 
-    const width = imgMeta.widthMeters ?? (wb.maxX - wb.minX);
-    const height = imgMeta.heightMeters ?? (wb.maxZ - wb.minZ);
+    const width = Number.isFinite(wb.maxX - wb.minX) ? wb.maxX - wb.minX : imgMeta.widthMeters;
+    const height = Number.isFinite(wb.maxZ - wb.minZ) ? wb.maxZ - wb.minZ : imgMeta.heightMeters;
     const cx = (wb.minX + wb.maxX) * 0.5;
     const cz = (wb.minZ + wb.maxZ) * 0.5;
 

@@ -8,23 +8,33 @@ import PDFKit
 let mPerPt: Double = 2.54 / 72.0
 let ptPerM: Double = 72.0 / 2.54
 
-// Crop box centered on red building envelope (X=[202.8..717.1], Y_down=[205.0..603.6])
-let centerXPt: Double = 460.0
-let centerYDownPt: Double = 398.0
-let widthMeters: Double = 22.0
-let heightMeters: Double = 17.5
-let pxPerMeter: Double = 120.0
+// Fixed house origin (0, 0) in PDF landscape coordinates (X right, Y_down)
+let originXPt: Double = 460.0
+let originYDownPt: Double = 398.0
 
-let pixelWidth = Int(round(widthMeters * pxPerMeter))   // 2640
-let pixelHeight = Int(round(heightMeters * pxPerMeter)) // 2100
+// Full-parcel + East Asphalt Road + margins world bounds (meters, 3:2 exact aspect)
+// Covers:
+//   - Entire 25.00m x 20.00m blue parcel 297 (X=[-12.06..+13.06], Z=[-9.78..+10.22])
+//   - 2501 north dim line (Z=-10.3m), north sewer manhole (Z=-13.0m)
+//   - West trees/yard (X=-15.5..-12.06), South north-arrow + parking box (Z=+10.2..+12.2m)
+//   - East asphalt road + TL=18.74 elevation label (X=+15.2..+23.5m)
+//   - Cleanly stops above bottom title block (Z=+13.37m)
+let minXM: Double = -15.5
+let maxXM: Double = 23.5
+let minZM: Double = -13.0
+let maxZM: Double = 13.0
 
-let halfWPt = (widthMeters / 2.0) * ptPerM
-let halfHPt = (heightMeters / 2.0) * ptPerM
+let widthMeters: Double = maxXM - minXM   // 39.0 m
+let heightMeters: Double = maxZM - minZM  // 26.0 m
+let pxPerMeter: Double = 80.0             // identical X & Z scale (zero skew!)
 
-let minXPt = centerXPt - halfWPt
-let maxXPt = centerXPt + halfWPt
-let minYDownPt = centerYDownPt - halfHPt
-let maxYDownPt = centerYDownPt + halfHPt
+let pixelWidth = Int(round(widthMeters * pxPerMeter))   // 3120
+let pixelHeight = Int(round(heightMeters * pxPerMeter)) // 2080
+
+let minXPt = originXPt + minXM * ptPerM
+let maxXPt = originXPt + maxXM * ptPerM
+let minYDownPt = originYDownPt + minZM * ptPerM
+let maxYDownPt = originYDownPt + maxZM * ptPerM
 
 let args = CommandLine.arguments
 if args.count < 5 {
@@ -42,16 +52,9 @@ func renderPDF(pdfPath: String, outPath: String) -> CGImage {
     let rotation = pageRef.rotationAngle
     print("Rendering \(pdfPath): mediaBox=\(mediaBox), rotation=\(rotation)")
 
-    // Display landscape size is 1191 x 842 (origin bottom-left in CoreGraphics display space)
     let pageW: Double = (rotation == 90 || rotation == 270) ? Double(mediaBox.height) : Double(mediaBox.width)
     let pageH: Double = (rotation == 90 || rotation == 270) ? Double(mediaBox.width) : Double(mediaBox.height)
 
-    // In CoreGraphics display coordinates (origin bottom-left, Y up):
-    // X_disp = X_pt (0..1191)
-    // Y_disp = pageH - Y_down_pt (0..842)
-    // So our crop rectangle in display coordinates is:
-    //   x: [minXPt .. maxXPt]
-    //   y: [pageH - maxYDownPt .. pageH - minYDownPt]
     let cropX = minXPt
     let cropY = pageH - maxYDownPt
     let cropW = maxXPt - minXPt
@@ -71,7 +74,6 @@ func renderPDF(pdfPath: String, outPath: String) -> CGImage {
         fatalError("Failed to create CGContext")
     }
 
-    // White background
     ctx.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
     ctx.fill(CGRect(x: 0, y: 0, width: pixelWidth, height: pixelHeight))
 
@@ -79,13 +81,11 @@ func renderPDF(pdfPath: String, outPath: String) -> CGImage {
     ctx.setShouldAntialias(true)
     ctx.setAllowsAntialiasing(true)
 
-    // Map crop rect [cropX..cropX+cropW, cropY..cropY+cropH] -> [0..pixelWidth, 0..pixelHeight]
     let scaleX = Double(pixelWidth) / cropW
     let scaleY = Double(pixelHeight) / cropH
     ctx.scaleBy(x: scaleX, y: scaleY)
     ctx.translateBy(x: -cropX, y: -cropY)
 
-    // Apply page rotation transform so PDF draws into display rect (0, 0, pageW, pageH)
     let drawTransform = pageRef.getDrawingTransform(
         .mediaBox,
         rect: CGRect(x: 0, y: 0, width: pageW, height: pageH),
@@ -99,7 +99,7 @@ func renderPDF(pdfPath: String, outPath: String) -> CGImage {
         fatalError("Failed to make CGImage")
     }
     savePNG(image: img, to: outPath)
-    print("Saved \(outPath) (\(img.width)x\(img.height))")
+    print("Saved \(outPath) (\(img.width)x\(img.height)) [world X=\(minXM)..\(maxXM), Z=\(minZM)..\(maxZM), px/m=\(pxPerMeter)]")
     return img
 }
 
@@ -120,7 +120,6 @@ let cadImg = renderPDF(pdfPath: args[1], outPath: args[3])
 let colImg = renderPDF(pdfPath: args[2], outPath: args[4])
 
 if args.count >= 6 {
-    // Save 50/50 registration check blend (colored in normal, cad inverted red tint on top)
     let colorSpace = CGColorSpaceCreateDeviceRGB()
     let ctx = CGContext(
         data: nil,

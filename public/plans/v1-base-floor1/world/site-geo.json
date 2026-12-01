@@ -171,6 +171,60 @@
       }
     ]
   },
+  "surveyMap": {
+    "source": "Official 1:250 Survey Map (מפה מצבית, Taba ג/10926, IG05/12 EPSG:6991)",
+    "surveyor": "רדר יוסי (רישיון 764), נותה זיו",
+    "date": "2026-09-01",
+    "planNumber": "19959-297-9-26",
+    "crs": "IG05/12 (2005/12, EPSG:6991)",
+    "cornersIG0512": {
+      "1_SW": [
+        209315.5954,
+        763577.1261
+      ],
+      "2_NW": [
+        209321.0662,
+        763596.3637
+      ],
+      "3_NE": [
+        209345.0753,
+        763589.3735
+      ],
+      "4_SE": [
+        209339.5886,
+        763570.1406
+      ]
+    },
+    "edgeLengthsM": {
+      "north": 25.006,
+      "east": 20.0002,
+      "south": 24.9894,
+      "west": 20.0004
+    },
+    "areaSqm": 499.95,
+    "datumShiftVsGovMapCm": {
+      "dE": 29.85,
+      "dN": 29.29,
+      "total": 41.82
+    },
+    "residualAfterDatumShiftMaxMm": 0.53,
+    "maxEdgeDiffVsGovMapMm": 0.66,
+    "maxBearingDiffVsGovMapDeg": 0.002,
+    "lotSpotElevationsM": [
+      18.85,
+      19.03,
+      19.13,
+      19.15,
+      19.19,
+      19.24
+    ],
+    "eastRoadManholesM": {
+      "southTL": 18.74,
+      "southIL": 17.19,
+      "northTL": 18.62,
+      "northIL": 17.03
+    }
+  },
   "neighborParcels": [
     {
       "gush": 19959,

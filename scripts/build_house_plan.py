@@ -24,11 +24,15 @@ M_PER_PT = 2.54 / 72.0
 CX = 460.0
 CY = 398.0
 
-WIDTH_M = 22.0
-HEIGHT_M = 17.5
-PX_PER_M = 120.0
-PIXEL_W = int(round(WIDTH_M * PX_PER_M))   # 2640
-PIXEL_H = int(round(HEIGHT_M * PX_PER_M))  # 2100
+MIN_X_M = -15.5
+MAX_X_M = 23.5
+MIN_Z_M = -13.0
+MAX_Z_M = 13.0
+WIDTH_M = MAX_X_M - MIN_X_M   # 39.0 m
+HEIGHT_M = MAX_Z_M - MIN_Z_M  # 26.0 m
+PX_PER_M = 80.0
+PIXEL_W = int(round(WIDTH_M * PX_PER_M))   # 3120
+PIXEL_H = int(round(HEIGHT_M * PX_PER_M))  # 2080
 
 
 def h_wall(wid, wtype, x1, x2, z_min, z_max, openings=None, baseY=0.0, height=3.0):
@@ -1595,10 +1599,10 @@ def main():
                 "widthMeters": WIDTH_M,
                 "heightMeters": HEIGHT_M,
                 "worldBounds": {
-                    "minX": round(-WIDTH_M / 2.0, 4),
-                    "maxX": round(WIDTH_M / 2.0, 4),
-                    "minZ": round(-HEIGHT_M / 2.0, 4),
-                    "maxZ": round(HEIGHT_M / 2.0, 4),
+                    "minX": round(MIN_X_M, 4),
+                    "maxX": round(MAX_X_M, 4),
+                    "minZ": round(MIN_Z_M, 4),
+                    "maxZ": round(MAX_Z_M, 4),
                 },
             },
         },

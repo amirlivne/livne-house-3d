@@ -102,6 +102,10 @@ while gz <= floor(maxZ) {
     gz += 1.0
 }
 
+// CAD Road polygon (orange)
+drawPolys("road", fill: (1.0, 0.5, 0.0, 0.08), stroke: (0.95, 0.45, 0.0, 0.9), lineWidth: 2.5)
+// CAD Parcel 297 polygon (bright cyan — 25.00m x 20.00m)
+drawPolys("parcel", fill: (0.0, 0.85, 1.0, 0.04), stroke: (0.0, 0.85, 1.0, 0.98), lineWidth: 3.5)
 // Indoor slab outline (green)
 drawPolys("indoorSlabs", fill: (0.0, 0.8, 0.2, 0.05), stroke: (0.0, 0.65, 0.15, 0.8), lineWidth: 2.0)
 // Stairs (yellow)
@@ -169,6 +173,10 @@ def extract_shapes(plan):
         for step in st.get("steps", []):
             stair_polys.append(step["polygon"])
 
+    site = plan.get("meta", {}).get("site", {})
+    parcel_polys = [site["cadParcelPolygon"]] if site.get("cadParcelPolygon") else []
+    road_polys = [site["cadRoadPolygon"]] if site.get("cadRoadPolygon") else []
+
     return {
         "minX": wb["minX"],
         "maxX": wb["maxX"],
@@ -178,6 +186,8 @@ def extract_shapes(plan):
         "openings": opening_polys,
         "stairs": stair_polys,
         "indoorSlabs": plan.get("floorSlab", {}).get("indoorPolygons", []),
+        "parcel": parcel_polys,
+        "road": road_polys,
     }
 
 
@@ -207,7 +217,9 @@ def main():
         with open(shapes_path, "w") as f:
             json.dump(shapes, f)
 
+        full_parcel_out = os.path.join(PROJECT_DIR, "scripts/verify_full_parcel_overlay.png")
         subprocess.run(["swift", swift_path, cad_png, shapes_path, OUT_CAD_OVERLAY], check=True)
+        subprocess.run(["swift", swift_path, cad_png, shapes_path, full_parcel_out], check=True)
         subprocess.run(["swift", swift_path, colored_png, shapes_path, OUT_COLORED_OVERLAY], check=True)
 
 

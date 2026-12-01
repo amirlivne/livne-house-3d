@@ -346,6 +346,32 @@ def compute_site_geo():
             "angleDiffDeg": round(north_angle_deg - (-16.13), 4),
             "corners": residuals,
         },
+        "surveyMap": {
+            "source": "Official 1:250 Survey Map (מפה מצבית, Taba ג/10926, IG05/12 EPSG:6991)",
+            "surveyor": "רדר יוסי (רישיון 764), נותה זיו",
+            "date": "2026-09-01",
+            "planNumber": "19959-297-9-26",
+            "crs": "IG05/12 (2005/12, EPSG:6991)",
+            "cornersIG0512": {
+                "1_SW": [209315.5954, 763577.1261],
+                "2_NW": [209321.0662, 763596.3637],
+                "3_NE": [209345.0753, 763589.3735],
+                "4_SE": [209339.5886, 763570.1406],
+            },
+            "edgeLengthsM": {
+                "north": 25.0060,
+                "east": 20.0002,
+                "south": 24.9894,
+                "west": 20.0004,
+            },
+            "areaSqm": 499.95,
+            "datumShiftVsGovMapCm": {"dE": 29.85, "dN": 29.29, "total": 41.82},
+            "residualAfterDatumShiftMaxMm": 0.53,
+            "maxEdgeDiffVsGovMapMm": 0.66,
+            "maxBearingDiffVsGovMapDeg": 0.0020,
+            "lotSpotElevationsM": [18.85, 19.03, 19.13, 19.15, 19.19, 19.24],
+            "eastRoadManholesM": {"southTL": 18.74, "southIL": 17.19, "northTL": 18.62, "northIL": 17.03},
+        },
         "neighborParcels": neighbor_parcels,
     }
     return site_geo, local_to_wgs84, wgs84_to_local, gov_local_poly
@@ -419,12 +445,13 @@ def build_terrain_dem(local_to_wgs84, parcel_poly):
             lat, lon = local_to_wgs84(x_m, z_m)
             raw_rel = sample_raw_dem(lat, lon) - origin_dem_m
 
-            # Smooth C1 grading pad around Helka 297 + east street frontage
+            # Smooth C1 grading pad around Helka 297 + expanded 2D plan underlay (parcel + east street)
             sd = signed_dist_to_poly(x_m, z_m, parcel_poly)
-            # Keep flat at PAD_Y inside parcel + 3.5m margin (covers patio, curbs & road edge),
-            # then smoothly transition into real DEM terrain over [3.5m .. 24.0m]
+            # Keep flat at PAD_Y inside parcel + 3.5m margin (and never rise above PAD_Y under expanded 44x30m plan sheet)
             blend = smoothstep(3.5, 24.0, sd)
             h_val = PAD_Y * (1.0 - blend) + (raw_rel + PAD_Y) * blend
+            if abs(x_m) <= 24.0 and abs(z_m) <= 16.0:
+                h_val = min(h_val, PAD_Y)
             h_round = round(h_val, 3)
             heights.append(h_round)
             if h_round < min_h:
@@ -599,7 +626,19 @@ def build_osm_context(wgs84_to_local, parcel_poly, sample_height):
             clipped = [p for p in pts if abs(p[0]) <= HALF_SPAN_M - 5 and abs(p[1]) <= HALF_SPAN_M - 5]
             if len(clipped) < 2:
                 continue
-            pts_3d = [[p[0], round(sample_height(p[0], p[1]) + 0.06, 2), p[1]] for p in clipped]
+            pts_3d = [
+                [
+                    p[0],
+                    round(
+                        min(sample_height(p[0], p[1]) + 0.03, -0.015)
+                        if (abs(p[0]) <= 24.0 and abs(p[1]) <= 16.0)
+                        else sample_height(p[0], p[1]) + 0.05,
+                        2,
+                    ),
+                    p[1],
+                ]
+                for p in clipped
+            ]
             roads.append({
                 "id": el["id"],
                 "kind": hw,
