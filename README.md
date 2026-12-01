@@ -73,7 +73,7 @@ Edit `public/plans/<snapshot-id>/house-plan.json` (or preview edits live via **L
 - **Navigation**:
   - **Orbit Mode** (`1`): Left-drag orbit, right-drag pan, **middle-drag (mouse wheel press) rotate POV in-place**, scroll zoom, `WASD` / Arrow keys horizontal pan (`Shift` faster).
   - **Blender-Style First Person View** (`2`, `Walk` | `Fly` sub-toggle or **`Tab`**):
-    - Click canvas to engage Pointer Lock so **mouse movement points look direction** directly (left-drag / middle-drag fallback works anytime; `Esc` releases cursor).
+    - **Buttonless mouse-look**: Moving the mouse over the 3D viewport immediately rotates the view without pressing any button (automatically engages 360° Pointer Lock on clicking `First Person` or the canvas; `Esc` unlocks cleanly back to hover-look, and hovering HUD panels pauses look with zero jump on re-entry).
     - **Walk (Gravity ON)**: `Arrows` / `WASD` move horizontally locked at eye height (`1.65m` above floor or real terrain).
     - **Fly (Gravity OFF)**: `Arrows` / `WASD` fly along exact 3D look vector, `E`/`Space` climb vertically, `Q`/`C` descend.
     - **Speed Control**: Mouse wheel smoothly adjusts speed (`1.0–35.0 m/s`), `Shift` boosts 2.5×, `Alt` slows for precision.

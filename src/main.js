@@ -867,6 +867,10 @@ class LivneHouseApp {
     this.renderOnce();
   }
 
+  requestPointerLock() {
+    this.cameraCtrl.requestPointerLock();
+  }
+
   goToPreset(id, { animate = false } = {}) {
     const presets = this.planData?.cameraPresets || [];
     const preset = presets.find((p) => p.id === id);

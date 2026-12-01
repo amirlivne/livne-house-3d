@@ -185,19 +185,19 @@ export class HudController {
       this.els.fpHudBanner.classList.toggle('locked', Boolean(state.pointerLocked));
       const modeTag = state.fpSubmode === 'fly' ? 'Fly (E/Q vert)' : 'Walk';
       if (state.pointerLocked) {
-        this.els.fpHudBanner.textContent = `${modeTag} · Move mouse to look · Arrows/WASD move · Tab Walk/Fly · Scroll speed · Esc cursor`;
+        this.els.fpHudBanner.textContent = `${modeTag} · 360° mouse look · Arrows/WASD move · Tab Walk/Fly · Scroll speed · Esc unlock`;
       } else {
-        this.els.fpHudBanner.textContent = `${modeTag} · Click canvas to look · Arrows/WASD move · Tab Walk/Fly · Scroll speed`;
+        this.els.fpHudBanner.textContent = `${modeTag} · Move mouse to look (click for 360° lock) · Arrows/WASD move · Tab Walk/Fly · Scroll speed`;
       }
     }
 
     if (isFp) {
       if (state.fpSubmode === 'fly') {
         this.els.controlsHint.innerHTML =
-          '<b>Fly:</b> Click look · Arrows/WASD 3D fly · E/Space up · Q/C down · Tab Walk · Scroll speed';
+          '<b>Fly:</b> Move mouse to look · Click 360° lock · Arrows/WASD 3D fly · E/Q vert · Tab Walk';
       } else {
         this.els.controlsHint.innerHTML =
-          '<b>Walk:</b> Click look · Arrows/WASD move · Tab Fly · Scroll speed · Shift boost';
+          '<b>Walk:</b> Move mouse to look · Click 360° lock · Arrows/WASD move · Tab Fly · Scroll speed';
       }
     } else {
       this.els.controlsHint.innerHTML =
@@ -295,9 +295,11 @@ export class HudController {
 
   _bindEvents() {
     this.els.btnNavOrbit.addEventListener('click', () => this.app.setNavigationMode('orbit'));
-    this.els.btnNavWalk.addEventListener('click', () =>
-      this.app.setNavigationMode(this.app.state.fpSubmode === 'fly' ? 'fp-fly' : 'fp-walk')
-    );
+    this.els.btnNavWalk.addEventListener('click', () => {
+      this.app.setNavigationMode(this.app.state.fpSubmode === 'fly' ? 'fp-fly' : 'fp-walk');
+      // Immediately engage 360° Pointer Lock from this user gesture (with buttonless hover-look fallback if unlocked)
+      this.app.requestPointerLock();
+    });
     this.els.btnFpWalk?.addEventListener('click', () => this.app.setFpSubmode('walk'));
     this.els.btnFpFly?.addEventListener('click', () => this.app.setFpSubmode('fly'));
     this.els.btnResetView?.addEventListener('click', () => {
