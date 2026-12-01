@@ -1,0 +1,12 @@
+{
+  "defaultPlan": "v1-base-floor1",
+  "plans": [
+    {
+      "id": "v1-base-floor1",
+      "label": "v1 — Base First Floor (17.11.2026)",
+      "date": "2026-11-17",
+      "description": "Original 1:100 CAD first floor plan (162 sqm, 3.0m ceiling, walls, openings, interior & exterior stairs).",
+      "path": "./plans/v1-base-floor1"
+    }
+  ]
+}

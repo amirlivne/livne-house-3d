@@ -1,0 +1,2791 @@
+{
+  "meta": {
+    "id": "v1-base-floor1",
+    "label": "v1 — Base First Floor (17.11.2026)",
+    "units": "meters",
+    "ceilingHeight": 3.0,
+    "slabThickness": 0.15,
+    "scaleSource": "1:100 CAD vector PDF (25.4/7200 m/pt calibrated to 2501cm lot & room dims)",
+    "planImage": {
+      "cadUrl": "plan-cad.png",
+      "coloredUrl": "plan-colored.png",
+      "pixelWidth": 2640,
+      "pixelHeight": 2100,
+      "widthMeters": 22.0,
+      "heightMeters": 17.5,
+      "worldBounds": {
+        "minX": -11.0,
+        "maxX": 11.0,
+        "minZ": -8.75,
+        "maxZ": 8.75
+      }
+    }
+  },
+  "walls": [
+    {
+      "id": "w_living_west",
+      "type": "exterior",
+      "start": [
+        -8.7782,
+        1.7667
+      ],
+      "end": [
+        -8.7782,
+        6.9229
+      ],
+      "thickness": 0.254,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_living_w_north",
+          "kind": "window",
+          "offsetAlongWall": 2.0574,
+          "width": 0.7959,
+          "sillHeight": 0.9,
+          "height": 1.45,
+          "swing": "none"
+        },
+        {
+          "id": "o_living_w_south",
+          "kind": "window",
+          "offsetAlongWall": 3.2512,
+          "width": 0.8043,
+          "sillHeight": 0.9,
+          "height": 1.45,
+          "swing": "none"
+        }
+      ]
+    },
+    {
+      "id": "w_living_north",
+      "type": "exterior",
+      "start": [
+        -8.6512,
+        1.9445
+      ],
+      "end": [
+        -3.0039,
+        1.9445
+      ],
+      "thickness": 0.3556,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_living_n_west",
+          "kind": "window",
+          "offsetAlongWall": 0.0,
+          "width": 0.7958,
+          "sillHeight": 0.0,
+          "height": 2.4,
+          "swing": "none"
+        },
+        {
+          "id": "o_living_n_patio",
+          "kind": "sliding_door",
+          "offsetAlongWall": 2.794,
+          "width": 2.5061,
+          "sillHeight": 0.0,
+          "height": 2.4,
+          "swing": "sliding"
+        }
+      ]
+    },
+    {
+      "id": "w_living_south",
+      "type": "exterior",
+      "start": [
+        -8.6512,
+        6.3472
+      ],
+      "end": [
+        -3.0039,
+        6.3472
+      ],
+      "thickness": 0.254,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_living_s_sliding",
+          "kind": "sliding_door",
+          "offsetAlongWall": 0.3979,
+          "width": 4.5974,
+          "sillHeight": 0.0,
+          "height": 2.4,
+          "swing": "sliding"
+        }
+      ]
+    },
+    {
+      "id": "w_dining_sw_pier",
+      "type": "exterior",
+      "start": [
+        -3.1309,
+        6.4742
+      ],
+      "end": [
+        -3.1309,
+        6.9229
+      ],
+      "thickness": 0.254,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_dining_south",
+      "type": "exterior",
+      "start": [
+        -3.0039,
+        6.7197
+      ],
+      "end": [
+        -0.4047,
+        6.7197
+      ],
+      "thickness": 0.4064,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_dining_s_west",
+          "kind": "window",
+          "offsetAlongWall": 0.0,
+          "width": 0.7958,
+          "sillHeight": 0.0,
+          "height": 2.4,
+          "swing": "none"
+        },
+        {
+          "id": "o_dining_s_east",
+          "kind": "window",
+          "offsetAlongWall": 1.8034,
+          "width": 0.7958,
+          "sillHeight": 0.0,
+          "height": 2.4,
+          "swing": "none"
+        }
+      ]
+    },
+    {
+      "id": "w_kitchen_sw_corner",
+      "type": "exterior",
+      "start": [
+        -0.2777,
+        6.2202
+      ],
+      "end": [
+        -0.2777,
+        6.9229
+      ],
+      "thickness": 0.254,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_kitchen_south",
+      "type": "exterior",
+      "start": [
+        -0.4047,
+        7.0457
+      ],
+      "end": [
+        5.0987,
+        7.0457
+      ],
+      "thickness": 0.2455,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_kitchen_s_win",
+          "kind": "window",
+          "offsetAlongWall": 1.9474,
+          "width": 2.5061,
+          "sillHeight": 1.05,
+          "height": 1.35,
+          "swing": "none"
+        }
+      ]
+    },
+    {
+      "id": "w_kitchen_east",
+      "type": "exterior",
+      "start": [
+        4.9717,
+        2.969
+      ],
+      "end": [
+        4.9717,
+        6.9229
+      ],
+      "thickness": 0.254,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_kitchen_e_win",
+          "kind": "window",
+          "offsetAlongWall": 2.7516,
+          "width": 1.1007,
+          "sillHeight": 1.05,
+          "height": 1.35,
+          "swing": "none"
+        }
+      ]
+    },
+    {
+      "id": "w_kitchen_north",
+      "type": "exterior",
+      "start": [
+        0.8484,
+        3.1425
+      ],
+      "end": [
+        4.8447,
+        3.1425
+      ],
+      "thickness": 0.3471,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_kitchen_n_courtyard",
+          "kind": "sliding_door",
+          "offsetAlongWall": 0.1016,
+          "width": 2.9972,
+          "sillHeight": 0.0,
+          "height": 2.4,
+          "swing": "sliding"
+        }
+      ]
+    },
+    {
+      "id": "w_foyer_niche_top",
+      "type": "interior",
+      "start": [
+        0.2981,
+        1.9191
+      ],
+      "end": [
+        0.5944,
+        1.9191
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_foyer_niche_bot",
+      "type": "interior",
+      "start": [
+        0.2981,
+        3.2695
+      ],
+      "end": [
+        0.5944,
+        3.2695
+      ],
+      "thickness": 0.0931,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_main_entrance",
+      "type": "exterior",
+      "start": [
+        0.7214,
+        -0.079
+      ],
+      "end": [
+        0.7214,
+        3.3161
+      ],
+      "thickness": 0.254,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_main_entrance",
+          "kind": "entrance_door",
+          "offsetAlongWall": 0.6519,
+          "width": 1.1007,
+          "sillHeight": 0.0,
+          "height": 2.3,
+          "swing": "right_out"
+        }
+      ]
+    },
+    {
+      "id": "w_guest_wc_north",
+      "type": "interior",
+      "start": [
+        -0.4047,
+        -1.2305
+      ],
+      "end": [
+        1.5935,
+        -1.2305
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_guest_wc_west",
+      "type": "interior",
+      "start": [
+        -0.3539,
+        -1.1797
+      ],
+      "end": [
+        -0.3539,
+        0.5221
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_guest_wc_door",
+          "kind": "door",
+          "offsetAlongWall": 0.1016,
+          "width": 0.8975,
+          "sillHeight": 0.0,
+          "height": 2.1,
+          "swing": "left_in"
+        }
+      ]
+    },
+    {
+      "id": "w_south_shaft_north",
+      "type": "interior",
+      "start": [
+        -0.3031,
+        -0.0282
+      ],
+      "end": [
+        0.5944,
+        -0.0282
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_guest_wc_south",
+      "type": "exterior",
+      "start": [
+        0.8484,
+        0.0438
+      ],
+      "end": [
+        1.7459,
+        0.0438
+      ],
+      "thickness": 0.2455,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_guest_wc_win",
+          "kind": "high_window",
+          "offsetAlongWall": 0.1016,
+          "width": 0.3979,
+          "sillHeight": 1.5,
+          "height": 0.8,
+          "swing": "none"
+        }
+      ]
+    },
+    {
+      "id": "w_guest_wc_east",
+      "type": "interior",
+      "start": [
+        1.5469,
+        -1.1797
+      ],
+      "end": [
+        1.5469,
+        -0.079
+      ],
+      "thickness": 0.0932,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_guest_wc_east_outer",
+      "type": "exterior",
+      "start": [
+        1.6697,
+        -0.6802
+      ],
+      "end": [
+        1.6697,
+        -0.079
+      ],
+      "thickness": 0.1524,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_hallway_courtyard",
+      "type": "exterior",
+      "start": [
+        1.7459,
+        -0.5532
+      ],
+      "end": [
+        4.3451,
+        -0.5532
+      ],
+      "thickness": 0.254,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_hallway_courtyard_win",
+          "kind": "window",
+          "offsetAlongWall": 0.1016,
+          "width": 0.7958,
+          "sillHeight": 0.9,
+          "height": 1.4,
+          "swing": "none"
+        }
+      ]
+    },
+    {
+      "id": "w_bed1_west_ext",
+      "type": "exterior",
+      "start": [
+        4.4721,
+        -0.6802
+      ],
+      "end": [
+        4.4721,
+        1.3688
+      ],
+      "thickness": 0.254,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_bed1_west_int",
+      "type": "interior",
+      "start": [
+        4.5483,
+        -1.6792
+      ],
+      "end": [
+        4.5483,
+        -0.6802
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_bed1_south",
+      "type": "exterior",
+      "start": [
+        4.5991,
+        1.246
+      ],
+      "end": [
+        8.9002,
+        1.246
+      ],
+      "thickness": 0.2456,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_bed1_s_win",
+          "kind": "window",
+          "offsetAlongWall": 0.7959,
+          "width": 0.8043,
+          "sillHeight": 0.9,
+          "height": 1.4,
+          "swing": "none"
+        }
+      ]
+    },
+    {
+      "id": "w_bed1_east",
+      "type": "exterior",
+      "start": [
+        8.7732,
+        -1.7808
+      ],
+      "end": [
+        8.7732,
+        1.1232
+      ],
+      "thickness": 0.254,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_bed1_e_win",
+          "kind": "window",
+          "offsetAlongWall": 0.3048,
+          "width": 1.1938,
+          "sillHeight": 0.9,
+          "height": 1.4,
+          "swing": "none"
+        }
+      ]
+    },
+    {
+      "id": "w_bed1_north",
+      "type": "interior",
+      "start": [
+        4.1927,
+        -1.73
+      ],
+      "end": [
+        8.6462,
+        -1.73
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_bed1_door",
+          "kind": "door",
+          "offsetAlongWall": 0.508,
+          "width": 0.8975,
+          "sillHeight": 0.0,
+          "height": 2.1,
+          "swing": "left_out"
+        }
+      ]
+    },
+    {
+      "id": "w_main_bath_east_thick",
+      "type": "exterior",
+      "start": [
+        8.4726,
+        -3.1778
+      ],
+      "end": [
+        8.4726,
+        -1.7808
+      ],
+      "thickness": 0.3471,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_main_bath_east_outer",
+      "type": "exterior",
+      "start": [
+        8.7732,
+        -3.9822
+      ],
+      "end": [
+        8.7732,
+        -1.7808
+      ],
+      "thickness": 0.254,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_main_bath_e_win",
+          "kind": "high_window",
+          "offsetAlongWall": 0.1016,
+          "width": 0.6012,
+          "sillHeight": 1.5,
+          "height": 0.8,
+          "swing": "none"
+        }
+      ]
+    },
+    {
+      "id": "w_main_bath_e_jamb_s",
+      "type": "exterior",
+      "start": [
+        8.4515,
+        -3.2286
+      ],
+      "end": [
+        8.6462,
+        -3.2286
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_main_bath_e_jamb_n",
+      "type": "exterior",
+      "start": [
+        8.4515,
+        -3.9314
+      ],
+      "end": [
+        8.6462,
+        -3.9314
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_ext_stairs_east",
+      "type": "exterior",
+      "start": [
+        8.8494,
+        -6.7338
+      ],
+      "end": [
+        8.8494,
+        -3.9822
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_ext_stairs_south",
+      "type": "exterior",
+      "start": [
+        7.6471,
+        -4.033
+      ],
+      "end": [
+        8.7986,
+        -4.033
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_ext_stairs_west",
+      "type": "exterior",
+      "start": [
+        7.7741,
+        -6.7338
+      ],
+      "end": [
+        7.7741,
+        -4.0838
+      ],
+      "thickness": 0.254,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_utility_e_win",
+          "kind": "window",
+          "offsetAlongWall": 0.3556,
+          "width": 1.1938,
+          "sillHeight": 1.1,
+          "height": 1.2,
+          "swing": "none"
+        }
+      ]
+    },
+    {
+      "id": "w_utility_north",
+      "type": "exterior",
+      "start": [
+        5.7929,
+        -6.6068
+      ],
+      "end": [
+        7.6471,
+        -6.6068
+      ],
+      "thickness": 0.254,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_utility_n_door",
+          "kind": "door",
+          "offsetAlongWall": 1.0076,
+          "width": 0.745,
+          "sillHeight": 0.0,
+          "height": 2.15,
+          "swing": "right_out"
+        }
+      ]
+    },
+    {
+      "id": "w_utility_bath_div",
+      "type": "interior",
+      "start": [
+        5.7929,
+        -5.032
+      ],
+      "end": [
+        7.6471,
+        -5.032
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_utility_passage",
+          "kind": "opening",
+          "offsetAlongWall": 1.0076,
+          "width": 0.745,
+          "sillHeight": 0.0,
+          "height": 2.35,
+          "swing": "none"
+        }
+      ]
+    },
+    {
+      "id": "w_bathtub_east_stub",
+      "type": "interior",
+      "start": [
+        6.6481,
+        -4.9812
+      ],
+      "end": [
+        6.6481,
+        -4.4817
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_bathtub_south_stub",
+      "type": "interior",
+      "start": [
+        5.7929,
+        -3.2286
+      ],
+      "end": [
+        6.3009,
+        -3.2286
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_main_bath_west",
+      "type": "interior",
+      "start": [
+        5.7463,
+        -2.8815
+      ],
+      "end": [
+        5.7463,
+        -1.7808
+      ],
+      "thickness": 0.0931,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_main_bath_door",
+          "kind": "door",
+          "offsetAlongWall": 0.1016,
+          "width": 0.8975,
+          "sillHeight": 0.0,
+          "height": 2.1,
+          "swing": "left_in"
+        }
+      ]
+    },
+    {
+      "id": "w_mamad_north",
+      "type": "mamad",
+      "start": [
+        2.4994,
+        -6.5052
+      ],
+      "end": [
+        5.7929,
+        -6.5052
+      ],
+      "thickness": 0.254,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_mamad_n_win",
+          "kind": "window",
+          "offsetAlongWall": 1.397,
+          "width": 0.9991,
+          "sillHeight": 1.05,
+          "height": 1.1,
+          "swing": "none"
+        }
+      ]
+    },
+    {
+      "id": "w_mamad_north_cheek_w",
+      "type": "mamad",
+      "start": [
+        2.4994,
+        -6.683
+      ],
+      "end": [
+        3.3969,
+        -6.683
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_mamad_north_cheek_e",
+      "type": "mamad",
+      "start": [
+        5.395,
+        -6.683
+      ],
+      "end": [
+        5.7929,
+        -6.683
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_mamad_west",
+      "type": "mamad",
+      "start": [
+        2.5968,
+        -6.3782
+      ],
+      "end": [
+        2.5968,
+        -3.2286
+      ],
+      "thickness": 0.1947,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_mamad_east",
+      "type": "mamad",
+      "start": [
+        5.6956,
+        -6.3782
+      ],
+      "end": [
+        5.6956,
+        -2.8815
+      ],
+      "thickness": 0.1947,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_mamad_south",
+      "type": "mamad",
+      "start": [
+        2.4994,
+        -3.1313
+      ],
+      "end": [
+        5.5982,
+        -3.1313
+      ],
+      "thickness": 0.1947,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_mamad_door",
+          "kind": "mamad_door",
+          "offsetAlongWall": 1.9981,
+          "width": 0.8975,
+          "sillHeight": 0.0,
+          "height": 2.05,
+          "swing": "right_in"
+        }
+      ]
+    },
+    {
+      "id": "w_mamad_south_cheek_w",
+      "type": "mamad",
+      "start": [
+        2.4994,
+        -2.9577
+      ],
+      "end": [
+        3.6001,
+        -2.9577
+      ],
+      "thickness": 0.1524,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_mamad_south_cheek_e",
+      "type": "mamad",
+      "start": [
+        5.395,
+        -2.9577
+      ],
+      "end": [
+        5.5982,
+        -2.9577
+      ],
+      "thickness": 0.1524,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_master_north",
+      "type": "exterior",
+      "start": [
+        -3.2579,
+        -6.6068
+      ],
+      "end": [
+        2.4994,
+        -6.6068
+      ],
+      "thickness": 0.254,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_master_n_west",
+          "kind": "window",
+          "offsetAlongWall": 0.4572,
+          "width": 0.7958,
+          "sillHeight": 0.9,
+          "height": 1.4,
+          "swing": "none"
+        },
+        {
+          "id": "o_master_n_east",
+          "kind": "window",
+          "offsetAlongWall": 3.158,
+          "width": 0.7959,
+          "sillHeight": 0.9,
+          "height": 1.4,
+          "swing": "none"
+        },
+        {
+          "id": "o_master_bath_n_win",
+          "kind": "high_window",
+          "offsetAlongWall": 4.7582,
+          "width": 0.4996,
+          "sillHeight": 1.5,
+          "height": 0.8,
+          "swing": "none"
+        }
+      ]
+    },
+    {
+      "id": "w_master_bath_west",
+      "type": "interior",
+      "start": [
+        0.8484,
+        -6.4798
+      ],
+      "end": [
+        0.8484,
+        -2.382
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_master_bath_entry",
+          "kind": "opening",
+          "offsetAlongWall": 1.2022,
+          "width": 1.2954,
+          "sillHeight": 0.0,
+          "height": 2.25,
+          "swing": "none"
+        }
+      ]
+    },
+    {
+      "id": "w_master_shower_div",
+      "type": "interior",
+      "start": [
+        0.8992,
+        -5.3284
+      ],
+      "end": [
+        2.4994,
+        -5.3284
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_master_shower",
+          "kind": "opening",
+          "offsetAlongWall": 0.3979,
+          "width": 0.7028,
+          "sillHeight": 0.0,
+          "height": 2.2,
+          "swing": "none"
+        }
+      ]
+    },
+    {
+      "id": "w_master_wc_div",
+      "type": "interior",
+      "start": [
+        0.8992,
+        -3.9314
+      ],
+      "end": [
+        2.4994,
+        -3.9314
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_master_wc",
+          "kind": "opening",
+          "offsetAlongWall": 0.0931,
+          "width": 0.8044,
+          "sillHeight": 0.0,
+          "height": 2.15,
+          "swing": "none"
+        }
+      ]
+    },
+    {
+      "id": "w_master_bath_south",
+      "type": "interior",
+      "start": [
+        0.8992,
+        -2.9323
+      ],
+      "end": [
+        2.4994,
+        -2.9323
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_north_shaft_east",
+      "type": "interior",
+      "start": [
+        1.4495,
+        -2.8815
+      ],
+      "end": [
+        1.4495,
+        -2.382
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": []
+    },
+    {
+      "id": "w_master_west",
+      "type": "exterior",
+      "start": [
+        -3.0801,
+        -6.4798
+      ],
+      "end": [
+        -3.0801,
+        -2.4836
+      ],
+      "thickness": 0.3556,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_master_w_patio",
+          "kind": "sliding_door",
+          "offsetAlongWall": 0.5503,
+          "width": 2.5993,
+          "sillHeight": 0.0,
+          "height": 2.4,
+          "swing": "sliding"
+        }
+      ]
+    },
+    {
+      "id": "w_stairwell_west",
+      "type": "exterior",
+      "start": [
+        -3.1309,
+        -2.4836
+      ],
+      "end": [
+        -3.1309,
+        1.7667
+      ],
+      "thickness": 0.254,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_stairwell_w_win",
+          "kind": "window",
+          "offsetAlongWall": 3.0565,
+          "width": 1.1007,
+          "sillHeight": 0.9,
+          "height": 1.5,
+          "swing": "none"
+        }
+      ]
+    },
+    {
+      "id": "w_master_south",
+      "type": "interior",
+      "start": [
+        -3.0039,
+        -2.4328
+      ],
+      "end": [
+        0.7976,
+        -2.4328
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.0,
+      "openings": [
+        {
+          "id": "o_master_door",
+          "kind": "door",
+          "offsetAlongWall": 2.8024,
+          "width": 0.8975,
+          "sillHeight": 0.0,
+          "height": 2.1,
+          "swing": "right_in"
+        }
+      ]
+    },
+    {
+      "id": "col_patio_nw",
+      "type": "column",
+      "polygon": [
+        [
+          -7.7537,
+          -6.7338
+        ],
+        [
+          -7.5082,
+          -6.7338
+        ],
+        [
+          -7.5082,
+          -6.2343
+        ],
+        [
+          -7.7537,
+          -6.2343
+        ]
+      ],
+      "baseY": 0.0,
+      "height": 3.0
+    },
+    {
+      "id": "col_patio_mid",
+      "type": "column",
+      "polygon": [
+        [
+          -7.7537,
+          -2.4836
+        ],
+        [
+          -7.5082,
+          -2.4836
+        ],
+        [
+          -7.5082,
+          -1.984
+        ],
+        [
+          -7.7537,
+          -1.984
+        ]
+      ],
+      "baseY": 0.0,
+      "height": 3.0
+    }
+  ],
+  "rooms": [
+    {
+      "id": "living_dining",
+      "name": "Living Room & Dining",
+      "nameHe": "סלון ופינת אוכל",
+      "areaSqm": 42.1,
+      "floorMaterial": "porcelain_tile",
+      "polygon": [
+        [
+          -8.6512,
+          2.1223
+        ],
+        [
+          -3.0039,
+          2.1223
+        ],
+        [
+          -3.0039,
+          0.5729
+        ],
+        [
+          -0.4047,
+          0.5729
+        ],
+        [
+          0.5944,
+          0.5729
+        ],
+        [
+          0.5944,
+          3.3161
+        ],
+        [
+          -0.1507,
+          3.3161
+        ],
+        [
+          -0.1507,
+          6.5165
+        ],
+        [
+          -3.0039,
+          6.5165
+        ],
+        [
+          -3.0039,
+          6.2202
+        ],
+        [
+          -8.6512,
+          6.2202
+        ]
+      ],
+      "center": [
+        -5.2,
+        4.2
+      ]
+    },
+    {
+      "id": "kitchen",
+      "name": "Kitchen",
+      "nameHe": "מטבח",
+      "areaSqm": 18.0,
+      "floorMaterial": "porcelain_tile",
+      "polygon": [
+        [
+          -0.1507,
+          3.3161
+        ],
+        [
+          4.8447,
+          3.3161
+        ],
+        [
+          4.8447,
+          6.9229
+        ],
+        [
+          -0.1507,
+          6.9229
+        ]
+      ],
+      "center": [
+        2.35,
+        5.12
+      ]
+    },
+    {
+      "id": "hallway",
+      "name": "Hallway & Foyer",
+      "nameHe": "מסדרון ומבואה",
+      "areaSqm": 14.7,
+      "floorMaterial": "porcelain_tile",
+      "polygon": [
+        [
+          -2.0049,
+          -2.382
+        ],
+        [
+          0.7976,
+          -2.382
+        ],
+        [
+          1.5003,
+          -2.382
+        ],
+        [
+          1.5003,
+          -2.8815
+        ],
+        [
+          5.6998,
+          -2.8815
+        ],
+        [
+          5.6998,
+          -1.7808
+        ],
+        [
+          4.4975,
+          -1.7808
+        ],
+        [
+          4.4975,
+          -0.6802
+        ],
+        [
+          1.5935,
+          -0.6802
+        ],
+        [
+          1.5935,
+          -1.2813
+        ],
+        [
+          -0.4047,
+          -1.2813
+        ],
+        [
+          -0.4047,
+          0.5729
+        ],
+        [
+          -2.0049,
+          0.5729
+        ]
+      ],
+      "center": [
+        2.2,
+        -2.0
+      ]
+    },
+    {
+      "id": "master_suite",
+      "name": "Master Bedroom",
+      "nameHe": "הורים",
+      "areaSqm": 14.8,
+      "floorMaterial": "wood",
+      "polygon": [
+        [
+          -2.9023,
+          -6.4798
+        ],
+        [
+          0.7976,
+          -6.4798
+        ],
+        [
+          0.7976,
+          -2.4836
+        ],
+        [
+          -2.9023,
+          -2.4836
+        ]
+      ],
+      "center": [
+        -1.05,
+        -4.48
+      ]
+    },
+    {
+      "id": "master_bath",
+      "name": "Master Bathroom",
+      "nameHe": "מקלחת הורים",
+      "areaSqm": 5.6,
+      "floorMaterial": "bath_tile",
+      "polygon": [
+        [
+          0.8992,
+          -6.4798
+        ],
+        [
+          2.4994,
+          -6.4798
+        ],
+        [
+          2.4994,
+          -2.9831
+        ],
+        [
+          0.8992,
+          -2.9831
+        ]
+      ],
+      "center": [
+        1.7,
+        -4.73
+      ]
+    },
+    {
+      "id": "mamad",
+      "name": "Mamad (Safe Room)",
+      "nameHe": "ממ״ד",
+      "areaSqm": 9.1,
+      "floorMaterial": "wood",
+      "polygon": [
+        [
+          2.6941,
+          -6.3782
+        ],
+        [
+          5.5982,
+          -6.3782
+        ],
+        [
+          5.5982,
+          -3.2286
+        ],
+        [
+          2.6941,
+          -3.2286
+        ]
+      ],
+      "center": [
+        4.15,
+        -4.8
+      ]
+    },
+    {
+      "id": "utility_laundry",
+      "name": "Utility & Laundry",
+      "nameHe": "חדר שירות",
+      "areaSqm": 2.6,
+      "floorMaterial": "bath_tile",
+      "polygon": [
+        [
+          5.7929,
+          -6.4798
+        ],
+        [
+          7.6471,
+          -6.4798
+        ],
+        [
+          7.6471,
+          -5.0828
+        ],
+        [
+          5.7929,
+          -5.0828
+        ]
+      ],
+      "center": [
+        6.72,
+        -5.78
+      ]
+    },
+    {
+      "id": "main_bath",
+      "name": "Main Bathroom",
+      "nameHe": "אמבטיה מרכזית",
+      "areaSqm": 7.5,
+      "floorMaterial": "bath_tile",
+      "polygon": [
+        [
+          5.7929,
+          -4.9812
+        ],
+        [
+          7.6471,
+          -4.9812
+        ],
+        [
+          7.6471,
+          -3.9822
+        ],
+        [
+          8.4515,
+          -3.9822
+        ],
+        [
+          8.4515,
+          -3.1778
+        ],
+        [
+          8.2991,
+          -3.1778
+        ],
+        [
+          8.2991,
+          -1.7808
+        ],
+        [
+          5.7929,
+          -1.7808
+        ]
+      ],
+      "center": [
+        7.0,
+        -3.0
+      ]
+    },
+    {
+      "id": "bedroom_1",
+      "name": "Bedroom 1",
+      "nameHe": "חדר 1",
+      "areaSqm": 11.3,
+      "floorMaterial": "wood",
+      "polygon": [
+        [
+          4.5991,
+          -1.6792
+        ],
+        [
+          8.6462,
+          -1.6792
+        ],
+        [
+          8.6462,
+          1.1232
+        ],
+        [
+          4.5991,
+          1.1232
+        ]
+      ],
+      "center": [
+        6.62,
+        -0.28
+      ]
+    },
+    {
+      "id": "guest_wc",
+      "name": "Guest WC",
+      "nameHe": "שירותי אורחים",
+      "areaSqm": 2.0,
+      "floorMaterial": "bath_tile",
+      "polygon": [
+        [
+          -0.3031,
+          -1.1797
+        ],
+        [
+          1.5003,
+          -1.1797
+        ],
+        [
+          1.5003,
+          -0.079
+        ],
+        [
+          -0.3031,
+          -0.079
+        ]
+      ],
+      "center": [
+        0.6,
+        -0.63
+      ]
+    },
+    {
+      "id": "west_patio",
+      "name": "West Covered Patio",
+      "nameHe": "מרפסת מערבית",
+      "areaSqm": 38.2,
+      "floorMaterial": "stone_patio",
+      "polygon": [
+        [
+          -7.7537,
+          -6.7338
+        ],
+        [
+          -3.2579,
+          -6.7338
+        ],
+        [
+          -3.2579,
+          1.7667
+        ],
+        [
+          -7.7537,
+          1.7667
+        ]
+      ],
+      "center": [
+        -5.5,
+        -2.5
+      ]
+    },
+    {
+      "id": "entry_courtyard",
+      "name": "Entry Courtyard",
+      "nameHe": "חצר כניסה",
+      "areaSqm": 13.7,
+      "floorMaterial": "stone_patio",
+      "polygon": [
+        [
+          0.8484,
+          0.1665
+        ],
+        [
+          1.7459,
+          0.1665
+        ],
+        [
+          1.7459,
+          -0.4262
+        ],
+        [
+          4.3451,
+          -0.4262
+        ],
+        [
+          4.3451,
+          1.3688
+        ],
+        [
+          5.8,
+          1.3688
+        ],
+        [
+          5.8,
+          2.969
+        ],
+        [
+          0.8484,
+          2.969
+        ]
+      ],
+      "center": [
+        2.8,
+        1.4
+      ]
+    }
+  ],
+  "stairs": [
+    {
+      "id": "interior_stairs",
+      "label": "Interior Staircase (18 steps)",
+      "steps": [
+        {
+          "index": 1,
+          "polygon": [
+            [
+              -3.0039,
+              1.716
+            ],
+            [
+              -2.0049,
+              1.716
+            ],
+            [
+              -2.0049,
+              2.021
+            ],
+            [
+              -3.0039,
+              2.021
+            ]
+          ],
+          "elevation": 0.1667,
+          "riserHeight": 0.1667
+        },
+        {
+          "index": 2,
+          "polygon": [
+            [
+              -3.0039,
+              1.42
+            ],
+            [
+              -2.0049,
+              1.42
+            ],
+            [
+              -2.0049,
+              1.716
+            ],
+            [
+              -3.0039,
+              1.716
+            ]
+          ],
+          "elevation": 0.3334,
+          "riserHeight": 0.1667
+        },
+        {
+          "index": 3,
+          "polygon": [
+            [
+              -3.0039,
+              1.123
+            ],
+            [
+              -2.0049,
+              1.123
+            ],
+            [
+              -2.0049,
+              1.42
+            ],
+            [
+              -3.0039,
+              1.42
+            ]
+          ],
+          "elevation": 0.5001,
+          "riserHeight": 0.1667
+        },
+        {
+          "index": 4,
+          "polygon": [
+            [
+              -3.0039,
+              0.818
+            ],
+            [
+              -2.0049,
+              0.818
+            ],
+            [
+              -2.0049,
+              1.123
+            ],
+            [
+              -3.0039,
+              1.123
+            ]
+          ],
+          "elevation": 0.6668,
+          "riserHeight": 0.1667
+        },
+        {
+          "index": 5,
+          "polygon": [
+            [
+              -3.0039,
+              0.522
+            ],
+            [
+              -2.0049,
+              0.522
+            ],
+            [
+              -2.0049,
+              0.818
+            ],
+            [
+              -3.0039,
+              0.818
+            ]
+          ],
+          "elevation": 0.8335,
+          "riserHeight": 0.1667
+        },
+        {
+          "index": 6,
+          "polygon": [
+            [
+              -3.0039,
+              0.217
+            ],
+            [
+              -2.0049,
+              0.217
+            ],
+            [
+              -2.0049,
+              0.522
+            ],
+            [
+              -3.0039,
+              0.522
+            ]
+          ],
+          "elevation": 1.0002,
+          "riserHeight": 0.1667
+        },
+        {
+          "index": 7,
+          "polygon": [
+            [
+              -3.0039,
+              -0.079
+            ],
+            [
+              -2.0049,
+              -0.079
+            ],
+            [
+              -2.0049,
+              0.217
+            ],
+            [
+              -3.0039,
+              0.217
+            ]
+          ],
+          "elevation": 1.1669,
+          "riserHeight": 0.1667
+        },
+        {
+          "index": 8,
+          "polygon": [
+            [
+              -3.0039,
+              -0.384
+            ],
+            [
+              -2.0049,
+              -0.384
+            ],
+            [
+              -2.0049,
+              -0.079
+            ],
+            [
+              -3.0039,
+              -0.079
+            ]
+          ],
+          "elevation": 1.3336,
+          "riserHeight": 0.1667
+        },
+        {
+          "index": 9,
+          "polygon": [
+            [
+              -3.0039,
+              -0.68
+            ],
+            [
+              -2.0049,
+              -0.68
+            ],
+            [
+              -2.0049,
+              -0.384
+            ],
+            [
+              -3.0039,
+              -0.384
+            ]
+          ],
+          "elevation": 1.5003,
+          "riserHeight": 0.1667
+        },
+        {
+          "index": 10,
+          "polygon": [
+            [
+              -3.0039,
+              -0.976
+            ],
+            [
+              -2.0049,
+              -0.976
+            ],
+            [
+              -2.0049,
+              -0.68
+            ],
+            [
+              -3.0039,
+              -0.68
+            ]
+          ],
+          "elevation": 1.667,
+          "riserHeight": 0.1667
+        },
+        {
+          "index": 11,
+          "polygon": [
+            [
+              -3.0039,
+              -1.2813
+            ],
+            [
+              -2.0049,
+              -1.2813
+            ],
+            [
+              -2.0049,
+              -0.976
+            ],
+            [
+              -3.0039,
+              -0.976
+            ]
+          ],
+          "elevation": 1.8337,
+          "riserHeight": 0.1667
+        },
+        {
+          "index": 12,
+          "polygon": [
+            [
+              -3.0039,
+              -2.382
+            ],
+            [
+              -2.0049,
+              -2.382
+            ],
+            [
+              -2.0049,
+              -1.2813
+            ],
+            [
+              -3.0039,
+              -1.2813
+            ]
+          ],
+          "elevation": 2.0004,
+          "riserHeight": 0.1667
+        },
+        {
+          "index": 13,
+          "polygon": [
+            [
+              -2.0049,
+              -2.382
+            ],
+            [
+              -1.7,
+              -2.382
+            ],
+            [
+              -1.7,
+              -1.2813
+            ],
+            [
+              -2.0049,
+              -1.2813
+            ]
+          ],
+          "elevation": 2.1671,
+          "baseY": 1.9871,
+          "riserHeight": 0.1667,
+          "aboveCutPlane": true
+        },
+        {
+          "index": 14,
+          "polygon": [
+            [
+              -1.7,
+              -2.382
+            ],
+            [
+              -1.404,
+              -2.382
+            ],
+            [
+              -1.404,
+              -1.2813
+            ],
+            [
+              -1.7,
+              -1.2813
+            ]
+          ],
+          "elevation": 2.3338,
+          "baseY": 2.1538,
+          "riserHeight": 0.1667,
+          "aboveCutPlane": true
+        },
+        {
+          "index": 15,
+          "polygon": [
+            [
+              -1.404,
+              -2.382
+            ],
+            [
+              -1.107,
+              -2.382
+            ],
+            [
+              -1.107,
+              -1.2813
+            ],
+            [
+              -1.404,
+              -1.2813
+            ]
+          ],
+          "elevation": 2.5005,
+          "baseY": 2.3205,
+          "riserHeight": 0.1667,
+          "aboveCutPlane": true
+        },
+        {
+          "index": 16,
+          "polygon": [
+            [
+              -1.107,
+              -2.382
+            ],
+            [
+              -0.803,
+              -2.382
+            ],
+            [
+              -0.803,
+              -1.2813
+            ],
+            [
+              -1.107,
+              -1.2813
+            ]
+          ],
+          "elevation": 2.6672,
+          "baseY": 2.4872,
+          "riserHeight": 0.1667,
+          "aboveCutPlane": true
+        },
+        {
+          "index": 17,
+          "polygon": [
+            [
+              -0.803,
+              -2.382
+            ],
+            [
+              -0.506,
+              -2.382
+            ],
+            [
+              -0.506,
+              -1.2813
+            ],
+            [
+              -0.803,
+              -1.2813
+            ]
+          ],
+          "elevation": 2.8339,
+          "baseY": 2.6539,
+          "riserHeight": 0.1667,
+          "aboveCutPlane": true
+        },
+        {
+          "index": 18,
+          "polygon": [
+            [
+              -0.506,
+              -2.382
+            ],
+            [
+              -0.2015,
+              -2.382
+            ],
+            [
+              -0.2015,
+              -1.2813
+            ],
+            [
+              -0.506,
+              -1.2813
+            ]
+          ],
+          "elevation": 3.0006,
+          "baseY": 2.8206,
+          "riserHeight": 0.1667,
+          "aboveCutPlane": true
+        }
+      ]
+    },
+    {
+      "id": "exterior_stairs",
+      "label": "Exterior East Staircase (16 steps)",
+      "steps": [
+        {
+          "index": 1,
+          "polygon": [
+            [
+              7.9011,
+              -6.7338
+            ],
+            [
+              8.7986,
+              -6.7338
+            ],
+            [
+              8.7986,
+              -6.429
+            ],
+            [
+              7.9011,
+              -6.429
+            ]
+          ],
+          "elevation": 0.1875,
+          "riserHeight": 0.1875
+        },
+        {
+          "index": 2,
+          "polygon": [
+            [
+              7.9011,
+              -6.429
+            ],
+            [
+              8.7986,
+              -6.429
+            ],
+            [
+              8.7986,
+              -6.133
+            ],
+            [
+              7.9011,
+              -6.133
+            ]
+          ],
+          "elevation": 0.375,
+          "riserHeight": 0.1875
+        },
+        {
+          "index": 3,
+          "polygon": [
+            [
+              7.9011,
+              -6.133
+            ],
+            [
+              8.7986,
+              -6.133
+            ],
+            [
+              8.7986,
+              -5.828
+            ],
+            [
+              7.9011,
+              -5.828
+            ]
+          ],
+          "elevation": 0.5625,
+          "riserHeight": 0.1875
+        },
+        {
+          "index": 4,
+          "polygon": [
+            [
+              7.9011,
+              -5.828
+            ],
+            [
+              8.7986,
+              -5.828
+            ],
+            [
+              8.7986,
+              -5.532
+            ],
+            [
+              7.9011,
+              -5.532
+            ]
+          ],
+          "elevation": 0.75,
+          "riserHeight": 0.1875
+        },
+        {
+          "index": 5,
+          "polygon": [
+            [
+              7.9011,
+              -5.532
+            ],
+            [
+              8.7986,
+              -5.532
+            ],
+            [
+              8.7986,
+              -5.227
+            ],
+            [
+              7.9011,
+              -5.227
+            ]
+          ],
+          "elevation": 0.9375,
+          "riserHeight": 0.1875
+        },
+        {
+          "index": 6,
+          "polygon": [
+            [
+              7.9011,
+              -5.227
+            ],
+            [
+              8.7986,
+              -5.227
+            ],
+            [
+              8.7986,
+              -4.93
+            ],
+            [
+              7.9011,
+              -4.93
+            ]
+          ],
+          "elevation": 1.125,
+          "riserHeight": 0.1875
+        },
+        {
+          "index": 7,
+          "polygon": [
+            [
+              7.9011,
+              -4.93
+            ],
+            [
+              8.7986,
+              -4.93
+            ],
+            [
+              8.7986,
+              -4.634
+            ],
+            [
+              7.9011,
+              -4.634
+            ]
+          ],
+          "elevation": 1.3125,
+          "riserHeight": 0.1875
+        },
+        {
+          "index": 8,
+          "polygon": [
+            [
+              7.9011,
+              -4.634
+            ],
+            [
+              8.7986,
+              -4.634
+            ],
+            [
+              8.7986,
+              -4.329
+            ],
+            [
+              7.9011,
+              -4.329
+            ]
+          ],
+          "elevation": 1.5,
+          "riserHeight": 0.1875
+        },
+        {
+          "index": 9,
+          "polygon": [
+            [
+              7.9011,
+              -4.329
+            ],
+            [
+              8.7986,
+              -4.329
+            ],
+            [
+              8.7986,
+              -4.0838
+            ],
+            [
+              7.9011,
+              -4.0838
+            ]
+          ],
+          "elevation": 1.6875,
+          "riserHeight": 0.1875
+        },
+        {
+          "index": 10,
+          "polygon": [
+            [
+              7.9011,
+              -4.0838
+            ],
+            [
+              8.7986,
+              -4.0838
+            ],
+            [
+              8.7986,
+              -3.728
+            ],
+            [
+              7.9011,
+              -3.728
+            ]
+          ],
+          "elevation": 1.875,
+          "riserHeight": 0.1875,
+          "baseY": 1.695,
+          "aboveCutPlane": true
+        },
+        {
+          "index": 11,
+          "polygon": [
+            [
+              7.9011,
+              -3.728
+            ],
+            [
+              8.7986,
+              -3.728
+            ],
+            [
+              8.7986,
+              -3.432
+            ],
+            [
+              7.9011,
+              -3.432
+            ]
+          ],
+          "elevation": 2.0625,
+          "riserHeight": 0.1875,
+          "baseY": 1.8825,
+          "aboveCutPlane": true
+        },
+        {
+          "index": 12,
+          "polygon": [
+            [
+              7.9011,
+              -3.432
+            ],
+            [
+              8.7986,
+              -3.432
+            ],
+            [
+              8.7986,
+              -3.127
+            ],
+            [
+              7.9011,
+              -3.127
+            ]
+          ],
+          "elevation": 2.25,
+          "riserHeight": 0.1875,
+          "baseY": 2.07,
+          "aboveCutPlane": true
+        },
+        {
+          "index": 13,
+          "polygon": [
+            [
+              7.9011,
+              -3.127
+            ],
+            [
+              8.7986,
+              -3.127
+            ],
+            [
+              8.7986,
+              -2.831
+            ],
+            [
+              7.9011,
+              -2.831
+            ]
+          ],
+          "elevation": 2.4375,
+          "riserHeight": 0.1875,
+          "baseY": 2.2575,
+          "aboveCutPlane": true
+        },
+        {
+          "index": 14,
+          "polygon": [
+            [
+              7.9011,
+              -2.831
+            ],
+            [
+              8.7986,
+              -2.831
+            ],
+            [
+              8.7986,
+              -2.534
+            ],
+            [
+              7.9011,
+              -2.534
+            ]
+          ],
+          "elevation": 2.625,
+          "riserHeight": 0.1875,
+          "baseY": 2.445,
+          "aboveCutPlane": true
+        },
+        {
+          "index": 15,
+          "polygon": [
+            [
+              7.9011,
+              -2.534
+            ],
+            [
+              8.7986,
+              -2.534
+            ],
+            [
+              8.7986,
+              -2.23
+            ],
+            [
+              7.9011,
+              -2.23
+            ]
+          ],
+          "elevation": 2.8125,
+          "riserHeight": 0.1875,
+          "baseY": 2.6325,
+          "aboveCutPlane": true
+        },
+        {
+          "index": 16,
+          "polygon": [
+            [
+              7.9011,
+              -2.23
+            ],
+            [
+              8.7986,
+              -2.23
+            ],
+            [
+              8.7986,
+              -1.933
+            ],
+            [
+              7.9011,
+              -1.933
+            ]
+          ],
+          "elevation": 3.0,
+          "riserHeight": 0.1875,
+          "baseY": 2.82,
+          "aboveCutPlane": true
+        }
+      ]
+    }
+  ],
+  "floorSlab": {
+    "indoorPolygons": [
+      [
+        [
+          -8.9052,
+          1.7667
+        ],
+        [
+          -3.2579,
+          1.7667
+        ],
+        [
+          -3.2579,
+          -6.7338
+        ],
+        [
+          7.9011,
+          -6.7338
+        ],
+        [
+          7.9011,
+          -4.0838
+        ],
+        [
+          8.9002,
+          -4.0838
+        ],
+        [
+          8.9002,
+          1.3688
+        ],
+        [
+          4.3451,
+          1.3688
+        ],
+        [
+          4.3451,
+          -0.4262
+        ],
+        [
+          1.7459,
+          -0.4262
+        ],
+        [
+          1.7459,
+          0.1665
+        ],
+        [
+          0.8484,
+          0.1665
+        ],
+        [
+          0.8484,
+          2.969
+        ],
+        [
+          5.0987,
+          2.969
+        ],
+        [
+          5.0987,
+          7.1684
+        ],
+        [
+          -0.4047,
+          7.1684
+        ],
+        [
+          -0.4047,
+          6.9229
+        ],
+        [
+          -3.2579,
+          6.9229
+        ],
+        [
+          -3.2579,
+          6.4742
+        ],
+        [
+          -8.6512,
+          6.4742
+        ],
+        [
+          -8.6512,
+          6.9229
+        ],
+        [
+          -8.9052,
+          6.9229
+        ]
+      ]
+    ],
+    "patioPolygons": [
+      [
+        [
+          -7.7537,
+          -6.7338
+        ],
+        [
+          -3.2579,
+          -6.7338
+        ],
+        [
+          -3.2579,
+          1.7667
+        ],
+        [
+          -7.7537,
+          1.7667
+        ]
+      ],
+      [
+        [
+          0.8484,
+          0.1665
+        ],
+        [
+          1.7459,
+          0.1665
+        ],
+        [
+          1.7459,
+          -0.4262
+        ],
+        [
+          4.3451,
+          -0.4262
+        ],
+        [
+          4.3451,
+          1.3688
+        ],
+        [
+          5.8,
+          1.3688
+        ],
+        [
+          5.8,
+          2.969
+        ],
+        [
+          0.8484,
+          2.969
+        ]
+      ]
+    ]
+  },
+  "cameraPresets": [
+    {
+      "id": "overview",
+      "name": "Exterior Overview",
+      "pos": [
+        -13.5,
+        11.5,
+        13.5
+      ],
+      "target": [
+        0.0,
+        0.8,
+        0.0
+      ]
+    },
+    {
+      "id": "bev",
+      "name": "Top-Down BEV",
+      "pos": [
+        0.0,
+        22.0,
+        0.01
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "living",
+      "name": "Living Room",
+      "pos": [
+        -7.4,
+        1.65,
+        5.2
+      ],
+      "target": [
+        -1.5,
+        1.35,
+        3.8
+      ]
+    },
+    {
+      "id": "kitchen",
+      "name": "Kitchen & Dining",
+      "pos": [
+        -1.6,
+        1.65,
+        4.6
+      ],
+      "target": [
+        3.5,
+        1.3,
+        5.1
+      ]
+    },
+    {
+      "id": "master",
+      "name": "Master Suite",
+      "pos": [
+        -2.2,
+        1.65,
+        -3.4
+      ],
+      "target": [
+        0.4,
+        1.35,
+        -5.6
+      ]
+    },
+    {
+      "id": "mamad",
+      "name": "Mamad (Safe Room)",
+      "pos": [
+        4.9,
+        1.65,
+        -3.8
+      ],
+      "target": [
+        3.5,
+        1.35,
+        -5.8
+      ]
+    },
+    {
+      "id": "bedroom1",
+      "name": "Bedroom 1",
+      "pos": [
+        5.1,
+        1.65,
+        -1.2
+      ],
+      "target": [
+        7.8,
+        1.35,
+        0.5
+      ]
+    },
+    {
+      "id": "patio",
+      "name": "West Patio",
+      "pos": [
+        -6.6,
+        1.85,
+        -5.6
+      ],
+      "target": [
+        -3.2,
+        1.4,
+        0.5
+      ]
+    },
+    {
+      "id": "courtyard",
+      "name": "Entry Courtyard",
+      "pos": [
+        5.5,
+        2.2,
+        2.1
+      ],
+      "target": [
+        0.8,
+        1.3,
+        1.0
+      ]
+    }
+  ]
+}

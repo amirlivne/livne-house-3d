@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Livne House — 3D Architectural Model (First Floor)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23101319'/%3E%3Cpath d='M6 16L16 7l10 9v9h-7v-6h-6v6H6z' fill='%2360a5fa'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./src/styles.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./src/vendor/three.module.min.js",
+      "three/addons/controls/OrbitControls.js": "./src/vendor/OrbitControls.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="viewport-root">
+    <canvas id="scene-canvas"></canvas>
+  </div>
+
+  <!-- Main HUD Overlay -->
+  <div id="hud-root">
+    <!-- Top Header & Camera Presets Bar -->
+    <header class="hud-topbar">
+      <div class="brand-badge">
+        <div class="brand-dot"></div>
+        <div>
+          <div class="brand-title">Livne House</div>
+          <div class="brand-subtitle" id="plan-status-badge">First Floor · 3.0m Ceiling</div>
+        </div>
+      </div>
+
+      <div class="preset-bar" id="preset-bar" role="toolbar" aria-label="Camera Presets"></div>
+
+      <div class="topbar-actions">
+        <button class="pill-btn active" id="btn-nav-orbit" title="Orbit Camera (1)">Orbit</button>
+        <button class="pill-btn" id="btn-nav-walk" title="Walkthrough Mode (2)">Walkthrough</button>
+        <button class="pill-btn icon-only" id="btn-toggle-panel" title="Toggle Controls Panel (H)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="4" y1="6" x2="20" y2="6"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="18" x2="20" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Right Collapsible Architectural Control Panel -->
+    <aside class="hud-panel" id="control-panel">
+      <!-- Plan Snapshot Switcher & Comparison Tools -->
+      <section class="panel-section">
+        <div class="section-header">
+          <span class="section-label">Plan Snapshot</span>
+          <span class="value-readout snapshot-date" id="snapshot-date-label"></span>
+        </div>
+        <select class="hud-select" id="select-plan-snapshot" aria-label="Select Plan Snapshot"></select>
+        <div class="quick-row">
+          <button class="mini-btn" id="btn-open-new-tab" title="Open snapshot in a new Chrome tab with synced camera">New Tab ↗</button>
+          <button class="mini-btn" id="btn-copy-share" title="Copy shareable link with current snapshot &amp; viewpoint">Copy Link</button>
+        </div>
+        <div class="quick-row three">
+          <button class="mini-btn" id="btn-load-custom-json" title="Preview a local house-plan.json live in browser">Load JSON</button>
+          <button class="mini-btn" id="btn-save-bookmark" title="Save current plan &amp; camera as a labeled browser bookmark">Bookmark</button>
+          <button class="mini-btn" id="btn-export-json" title="Download current plan JSON">Export ↓</button>
+        </div>
+        <input type="file" id="input-custom-json" accept=".json,application/json" style="display:none" />
+      </section>
+
+      <!-- Render Mode -->
+      <section class="panel-section">
+        <div class="section-label">Render Style</div>
+        <div class="segmented-control">
+          <button class="seg-btn active" id="btn-mode-realistic">Realistic</button>
+          <button class="seg-btn" id="btn-mode-sketch">Sketch</button>
+        </div>
+      </section>
+
+      <!-- 3D Model Opacity -->
+      <section class="panel-section">
+        <div class="section-header">
+          <span class="section-label">3D Opacity</span>
+          <span class="value-readout" id="opacity-value">100%</span>
+        </div>
+        <input type="range" id="slider-opacity" min="0" max="100" value="100" step="1" />
+        <div class="quick-row">
+          <button class="mini-btn" id="btn-xray-toggle">X-Ray (35%)</button>
+          <button class="mini-btn" id="btn-solid-toggle">Solid (100%)</button>
+        </div>
+      </section>
+
+      <!-- 2D Floor Plan Underlay -->
+      <section class="panel-section">
+        <div class="section-label">2D Plan Underlay</div>
+        <div class="segmented-control three">
+          <button class="seg-btn" id="btn-plan-cad">CAD</button>
+          <button class="seg-btn" id="btn-plan-colored">Colored</button>
+          <button class="seg-btn active" id="btn-plan-none">Off</button>
+        </div>
+      </section>
+
+      <!-- Architecture Visibility -->
+      <section class="panel-section">
+        <div class="section-label">Structure</div>
+        <div class="toggle-list">
+          <label class="toggle-row">
+            <span>Ceiling Slab (3.0m)</span>
+            <input type="checkbox" id="chk-ceiling" />
+            <span class="switch"></span>
+          </label>
+          <label class="toggle-row">
+            <span>Doors Open (Walkable)</span>
+            <input type="checkbox" id="chk-doors-open" checked />
+            <span class="switch"></span>
+          </label>
+          <label class="toggle-row">
+            <span>Ortho Top-Down BEV</span>
+            <input type="checkbox" id="chk-ortho-bev" />
+            <span class="switch"></span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Lighting & Sun -->
+      <section class="panel-section" id="lighting-section">
+        <div class="section-header">
+          <span class="section-label">Lighting &amp; Sun</span>
+          <label class="inline-switch" title="Master Lighting On/Off">
+            <input type="checkbox" id="chk-lighting" checked />
+            <span class="switch"></span>
+          </label>
+        </div>
+
+        <div id="lighting-controls-body">
+          <div class="slider-group">
+            <div class="slider-meta">
+              <span>Sun Time</span>
+              <span class="value-readout" id="sun-time-value">10:30</span>
+            </div>
+            <input type="range" id="slider-sun-time" min="6.5" max="18.5" value="10.5" step="0.25" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-meta">
+              <span>Sun Azimuth</span>
+              <span class="value-readout" id="sun-azimuth-value">135°</span>
+            </div>
+            <input type="range" id="slider-sun-azimuth" min="0" max="360" value="135" step="5" />
+          </div>
+
+          <div class="toggle-list compact">
+            <label class="toggle-row">
+              <span>Shadows</span>
+              <input type="checkbox" id="chk-shadows" checked />
+              <span class="switch"></span>
+            </label>
+            <label class="toggle-row">
+              <span>Interior Lights</span>
+              <input type="checkbox" id="chk-interior-lights" checked />
+              <span class="switch"></span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Controls Legend -->
+      <section class="panel-section hint-section">
+        <div id="controls-hint">
+          <b>Orbit:</b> Drag to rotate · Right-drag pan · Scroll zoom · WASD move
+        </div>
+      </section>
+    </aside>
+
+    <!-- Bottom-Left Interactive BEV Minimap -->
+    <div class="minimap-card" id="minimap-card">
+      <div class="minimap-header">
+        <span class="minimap-title">BEV Minimap</span>
+        <div class="minimap-actions">
+          <span class="minimap-coords" id="minimap-coords">0.0, 0.0m</span>
+          <button class="minimap-icon-btn" id="btn-minimap-size" title="Resize Minimap">⤢</button>
+          <button class="minimap-icon-btn" id="btn-minimap-collapse" title="Collapse Minimap">−</button>
+        </div>
+      </div>
+      <div class="minimap-body" id="minimap-body">
+        <canvas id="minimap-canvas"></canvas>
+        <div class="minimap-footer-hint">Click to focus · Cone shows FOV</div>
+      </div>
+    </div>
+
+    <!-- Subtle Walkthrough Crosshair -->
+    <div class="walk-reticle" id="walk-reticle" aria-hidden="true"></div>
+
+    <!-- Subtle Transient Toast Notification -->
+    <div class="hud-toast" id="hud-toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

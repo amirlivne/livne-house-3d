@@ -1,0 +1,548 @@
+import * as THREE from 'three';
+
+/**
+ * Deterministic PRNG for repeatable procedural textures across reloads & critic runs.
+ */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function makeCanvas(size = 512) {
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  return c;
+}
+
+function finalizeTexture(canvas, repeatX = 1, repeatY = 1, isColor = true) {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  tex.anisotropy = 8;
+  tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Warm architectural stucco / plaster diffuse + bump maps
+ */
+function createPlasterTextures(baseRgb, grainStrength = 10, seed = 101) {
+  const size = 256;
+  const colCanvas = makeCanvas(size);
+  const bumpCanvas = makeCanvas(size);
+  const cCtx = colCanvas.getContext('2d');
+  const bCtx = bumpCanvas.getContext('2d');
+
+  const cImg = cCtx.createImageData(size, size);
+  const bImg = bCtx.createImageData(size, size);
+  const rand = mulberry32(seed);
+
+  for (let i = 0; i < size * size; i++) {
+    const n = (rand() - 0.5) * 2 * grainStrength;
+    const fine = (rand() - 0.5) * (grainStrength * 0.6);
+    const idx = i * 4;
+    cImg.data[idx] = Math.min(255, Math.max(0, baseRgb[0] + n + fine));
+    cImg.data[idx + 1] = Math.min(255, Math.max(0, baseRgb[1] + n + fine));
+    cImg.data[idx + 2] = Math.min(255, Math.max(0, baseRgb[2] + n + fine));
+    cImg.data[idx + 3] = 255;
+
+    const bVal = Math.min(255, Math.max(0, 128 + n * 4.5));
+    bImg.data[idx] = bVal;
+    bImg.data[idx + 1] = bVal;
+    bImg.data[idx + 2] = bVal;
+    bImg.data[idx + 3] = 255;
+  }
+
+  cCtx.putImageData(cImg, 0, 0);
+  bCtx.putImageData(bImg, 0, 0);
+
+  // Subtle trowel clouds
+  cCtx.globalAlpha = 0.04;
+  for (let k = 0; k < 24; k++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const r = 20 + rand() * 55;
+    cCtx.fillStyle = rand() > 0.5 ? '#ffffff' : '#6c6458';
+    cCtx.beginPath();
+    cCtx.arc(x, y, r, 0, Math.PI * 2);
+    cCtx.fill();
+  }
+
+  return {
+    map: finalizeTexture(colCanvas, 0.5, 0.5, true),
+    bumpMap: finalizeTexture(bumpCanvas, 0.5, 0.5, false),
+  };
+}
+
+/**
+ * Large-format architectural porcelain / ceramic tile textures
+ */
+function createTileTextures({ baseHex, groutHex, tilesPerUnit = 2, variation = 6, seed = 202 }) {
+  const size = 512;
+  const colCanvas = makeCanvas(size);
+  const bumpCanvas = makeCanvas(size);
+  const cCtx = colCanvas.getContext('2d');
+  const bCtx = bumpCanvas.getContext('2d');
+  const rand = mulberry32(seed);
+
+  const baseColor = new THREE.Color(baseHex);
+  const br = Math.round(baseColor.r * 255);
+  const bg = Math.round(baseColor.g * 255);
+  const bb = Math.round(baseColor.b * 255);
+
+  const tilePx = size / tilesPerUnit;
+  const groutW = Math.max(2, Math.round(size * 0.006));
+
+  cCtx.fillStyle = groutHex;
+  cCtx.fillRect(0, 0, size, size);
+  bCtx.fillStyle = '#555555';
+  bCtx.fillRect(0, 0, size, size);
+
+  for (let ty = 0; ty < tilesPerUnit; ty++) {
+    for (let tx = 0; tx < tilesPerUnit; tx++) {
+      const delta = (rand() - 0.5) * 2 * variation;
+      const r = Math.min(255, Math.max(0, Math.round(br + delta)));
+      const g = Math.min(255, Math.max(0, Math.round(bg + delta)));
+      const b = Math.min(255, Math.max(0, Math.round(bb + delta)));
+
+      const x0 = Math.round(tx * tilePx) + groutW * 0.5;
+      const y0 = Math.round(ty * tilePx) + groutW * 0.5;
+      const w = tilePx - groutW;
+      const h = tilePx - groutW;
+
+      cCtx.fillStyle = `rgb(${r},${g},${b})`;
+      cCtx.fillRect(x0, y0, w, h);
+
+      // Subtle mineral veining on tile
+      cCtx.save();
+      cCtx.beginPath();
+      cCtx.rect(x0, y0, w, h);
+      cCtx.clip();
+      for (let v = 0; v < 5; v++) {
+        cCtx.strokeStyle = rand() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(90,82,70,0.05)';
+        cCtx.lineWidth = 4 + rand() * 14;
+        cCtx.beginPath();
+        cCtx.moveTo(x0 + rand() * w, y0 + rand() * h);
+        cCtx.bezierCurveTo(
+          x0 + rand() * w, y0 + rand() * h,
+          x0 + rand() * w, y0 + rand() * h,
+          x0 + rand() * w, y0 + rand() * h
+        );
+        cCtx.stroke();
+      }
+      cCtx.restore();
+
+      bCtx.fillStyle = '#dcdcdc';
+      bCtx.fillRect(x0, y0, w, h);
+    }
+  }
+
+  return {
+    map: finalizeTexture(colCanvas, 0.625, 0.625, true), // ~80cm tiles per world meter
+    bumpMap: finalizeTexture(bumpCanvas, 0.625, 0.625, false),
+  };
+}
+
+/**
+ * Warm European oak plank wood flooring
+ */
+function createWoodTextures(seed = 303) {
+  const size = 512;
+  const colCanvas = makeCanvas(size);
+  const bumpCanvas = makeCanvas(size);
+  const cCtx = colCanvas.getContext('2d');
+  const bCtx = bumpCanvas.getContext('2d');
+  const rand = mulberry32(seed);
+
+  const plankRows = 8;
+  const plankH = size / plankRows;
+
+  cCtx.fillStyle = '#8b6f4e';
+  cCtx.fillRect(0, 0, size, size);
+  bCtx.fillStyle = '#707070';
+  bCtx.fillRect(0, 0, size, size);
+
+  for (let row = 0; row < plankRows; row++) {
+    const y0 = row * plankH;
+    const jointX = Math.round(((row * 0.37 + 0.2) % 1) * size);
+    const segments = [
+      [0, jointX],
+      [jointX, size],
+    ];
+
+    for (const [sx, ex] of segments) {
+      const tone = (rand() - 0.5) * 18;
+      const r = Math.min(255, Math.max(0, Math.round(198 + tone)));
+      const g = Math.min(255, Math.max(0, Math.round(164 + tone * 0.85)));
+      const b = Math.min(255, Math.max(0, Math.round(124 + tone * 0.7)));
+
+      cCtx.fillStyle = `rgb(${r},${g},${b})`;
+      cCtx.fillRect(sx + 1, y0 + 1, ex - sx - 2, plankH - 2);
+      bCtx.fillStyle = '#d4d4d4';
+      bCtx.fillRect(sx + 1, y0 + 1, ex - sx - 2, plankH - 2);
+
+      // Wood grain streaks
+      for (let gLine = 0; gLine < 18; gLine++) {
+        const gy = y0 + 2 + rand() * (plankH - 4);
+        cCtx.strokeStyle = rand() > 0.45 ? 'rgba(110, 78, 46, 0.14)' : 'rgba(240, 218, 186, 0.12)';
+        cCtx.lineWidth = 0.8 + rand() * 1.8;
+        cCtx.beginPath();
+        cCtx.moveTo(sx + 1, gy);
+        cCtx.bezierCurveTo(
+          sx + (ex - sx) * 0.33, gy + (rand() - 0.5) * 3,
+          sx + (ex - sx) * 0.66, gy + (rand() - 0.5) * 3,
+          ex - 1, gy
+        );
+        cCtx.stroke();
+      }
+    }
+  }
+
+  return {
+    map: finalizeTexture(colCanvas, 0.55, 0.55, true),
+    bumpMap: finalizeTexture(bumpCanvas, 0.55, 0.55, false),
+  };
+}
+
+/**
+ * Soft architectural lawn grass texture
+ */
+function createGrassTextures(seed = 404) {
+  const size = 256;
+  const colCanvas = makeCanvas(size);
+  const cCtx = colCanvas.getContext('2d');
+  const img = cCtx.createImageData(size, size);
+  const rand = mulberry32(seed);
+
+  for (let i = 0; i < size * size; i++) {
+    const n = (rand() - 0.5) * 22;
+    const idx = i * 4;
+    img.data[idx] = Math.min(255, Math.max(0, 124 + n * 0.7));
+    img.data[idx + 1] = Math.min(255, Math.max(0, 148 + n));
+    img.data[idx + 2] = Math.min(255, Math.max(0, 102 + n * 0.6));
+    img.data[idx + 3] = 255;
+  }
+  cCtx.putImageData(img, 0, 0);
+
+  cCtx.globalAlpha = 0.08;
+  for (let k = 0; k < 28; k++) {
+    cCtx.fillStyle = rand() > 0.5 ? '#9bb57d' : '#5f734a';
+    cCtx.beginPath();
+    cCtx.arc(rand() * size, rand() * size, 14 + rand() * 34, 0, Math.PI * 2);
+    cCtx.fill();
+  }
+
+  return {
+    map: finalizeTexture(colCanvas, 28, 28, true),
+  };
+}
+
+/**
+ * Material Library managing Realistic, Sketch, and Critic-Mask palettes
+ * plus global 3D opacity control cleanly across all architectural parts.
+ */
+export class MaterialLibrary {
+  constructor() {
+    this.opacity = 1.0;
+    this.renderMode = 'realistic'; // 'realistic' | 'sketch' | 'critic-mask'
+
+    const extPlaster = createPlasterTextures([237, 231, 221], 9, 101);
+    const intPlaster = createPlasterTextures([247, 245, 240], 5, 102);
+    const mamadPlaster = createPlasterTextures([228, 223, 215], 10, 103);
+    const porcelain = createTileTextures({ baseHex: '#ded8ce', groutHex: '#ada497', tilesPerUnit: 2, variation: 7, seed: 201 });
+    const bathTile = createTileTextures({ baseHex: '#d2d8d4', groutHex: '#9fa9a3', tilesPerUnit: 4, variation: 7, seed: 202 });
+    const patioStone = createTileTextures({ baseHex: '#d4c6b0', groutHex: '#9c907c', tilesPerUnit: 3, variation: 12, seed: 203 });
+    const oakWood = createWoodTextures(303);
+    const grass = createGrassTextures(404);
+
+    // Realistic PBR Materials
+    this.realistic = {
+      wall_exterior: new THREE.MeshStandardMaterial({
+        map: extPlaster.map,
+        bumpMap: extPlaster.bumpMap,
+        bumpScale: 0.012,
+        roughness: 0.86,
+        metalness: 0.02,
+      }),
+      wall_interior: new THREE.MeshStandardMaterial({
+        map: intPlaster.map,
+        bumpMap: intPlaster.bumpMap,
+        bumpScale: 0.007,
+        roughness: 0.88,
+        metalness: 0.01,
+      }),
+      wall_mamad: new THREE.MeshStandardMaterial({
+        map: mamadPlaster.map,
+        bumpMap: mamadPlaster.bumpMap,
+        bumpScale: 0.014,
+        roughness: 0.84,
+        metalness: 0.03,
+      }),
+      wall_column: new THREE.MeshStandardMaterial({
+        map: mamadPlaster.map,
+        bumpMap: mamadPlaster.bumpMap,
+        bumpScale: 0.012,
+        roughness: 0.82,
+        metalness: 0.03,
+      }),
+      wall_low: new THREE.MeshStandardMaterial({
+        map: extPlaster.map,
+        bumpMap: extPlaster.bumpMap,
+        bumpScale: 0.012,
+        roughness: 0.84,
+        metalness: 0.02,
+      }),
+      wall_shaft: new THREE.MeshStandardMaterial({
+        map: intPlaster.map,
+        roughness: 0.88,
+        metalness: 0.01,
+      }),
+      frame_aluminum: new THREE.MeshStandardMaterial({
+        color: 0x262a30,
+        roughness: 0.34,
+        metalness: 0.62,
+      }),
+      sill_stone: new THREE.MeshStandardMaterial({
+        color: 0xded9cf,
+        roughness: 0.48,
+        metalness: 0.04,
+      }),
+      glass: new THREE.MeshPhysicalMaterial({
+        color: 0xd9eef8,
+        roughness: 0.06,
+        metalness: 0.06,
+        reflectivity: 0.92,
+        transparent: true,
+        opacity: 0.28,
+        depthWrite: false,
+        envMapIntensity: 1.4,
+        side: THREE.DoubleSide,
+      }),
+      door_interior: new THREE.MeshStandardMaterial({
+        color: 0xeeeae1,
+        roughness: 0.45,
+        metalness: 0.02,
+      }),
+      door_entrance: new THREE.MeshStandardMaterial({
+        color: 0x3b312a,
+        roughness: 0.44,
+        metalness: 0.14,
+      }),
+      door_mamad: new THREE.MeshStandardMaterial({
+        color: 0xcbd0d4,
+        roughness: 0.44,
+        metalness: 0.38,
+      }),
+      door_handle: new THREE.MeshStandardMaterial({
+        color: 0x9aa0a6,
+        roughness: 0.28,
+        metalness: 0.82,
+      }),
+      floor_porcelain_tile: new THREE.MeshStandardMaterial({
+        map: porcelain.map,
+        bumpMap: porcelain.bumpMap,
+        bumpScale: 0.006,
+        roughness: 0.4,
+        metalness: 0.04,
+      }),
+      floor_wood: new THREE.MeshStandardMaterial({
+        map: oakWood.map,
+        bumpMap: oakWood.bumpMap,
+        bumpScale: 0.008,
+        roughness: 0.54,
+        metalness: 0.02,
+      }),
+      floor_bath_tile: new THREE.MeshStandardMaterial({
+        map: bathTile.map,
+        bumpMap: bathTile.bumpMap,
+        bumpScale: 0.007,
+        roughness: 0.42,
+        metalness: 0.05,
+      }),
+      floor_stone_patio: new THREE.MeshStandardMaterial({
+        map: patioStone.map,
+        bumpMap: patioStone.bumpMap,
+        bumpScale: 0.012,
+        roughness: 0.78,
+        metalness: 0.02,
+      }),
+      floor_concrete: new THREE.MeshStandardMaterial({
+        map: mamadPlaster.map,
+        color: 0xd8d5ce,
+        roughness: 0.82,
+        metalness: 0.02,
+      }),
+      floor_grass: new THREE.MeshStandardMaterial({
+        map: grass.map,
+        roughness: 0.96,
+        metalness: 0.0,
+      }),
+      slab_foundation: new THREE.MeshStandardMaterial({
+        color: 0xd0cbc2,
+        roughness: 0.86,
+        metalness: 0.02,
+      }),
+      ceiling: new THREE.MeshStandardMaterial({
+        color: 0xf7f6f2,
+        roughness: 0.9,
+        metalness: 0.0,
+      }),
+      stair_riser: new THREE.MeshStandardMaterial({
+        color: 0xe6e1d7,
+        roughness: 0.75,
+        metalness: 0.02,
+      }),
+      stair_tread: new THREE.MeshStandardMaterial({
+        map: oakWood.map,
+        color: 0xdecbb2,
+        roughness: 0.5,
+        metalness: 0.02,
+      }),
+      railing: new THREE.MeshStandardMaterial({
+        color: 0x25282e,
+        roughness: 0.32,
+        metalness: 0.65,
+      }),
+      ground_yard: new THREE.MeshStandardMaterial({
+        map: grass.map,
+        color: 0xd5dfc9,
+        roughness: 0.96,
+        metalness: 0.0,
+      }),
+    };
+
+    // Architectural Sketch Mode (unlit crisp white clay + ink edges)
+    this.sketch = {
+      wall_exterior: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+      wall_interior: new THREE.MeshBasicMaterial({ color: 0xf6f7f8 }),
+      wall_mamad: new THREE.MeshBasicMaterial({ color: 0xebeef2 }),
+      wall_column: new THREE.MeshBasicMaterial({ color: 0xe8ecf0 }),
+      wall_low: new THREE.MeshBasicMaterial({ color: 0xfafafa }),
+      wall_shaft: new THREE.MeshBasicMaterial({ color: 0xeef0f3 }),
+      frame_aluminum: new THREE.MeshBasicMaterial({ color: 0x3b424c }),
+      sill_stone: new THREE.MeshBasicMaterial({ color: 0xe8eaed }),
+      glass: new THREE.MeshBasicMaterial({
+        color: 0xbcd8eb,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+      door_interior: new THREE.MeshBasicMaterial({ color: 0xf2f2ef }),
+      door_entrance: new THREE.MeshBasicMaterial({ color: 0xd6d9de }),
+      door_mamad: new THREE.MeshBasicMaterial({ color: 0xdce1e6 }),
+      door_handle: new THREE.MeshBasicMaterial({ color: 0x454c56 }),
+      floor_porcelain_tile: new THREE.MeshBasicMaterial({ color: 0xf0f1ee }),
+      floor_wood: new THREE.MeshBasicMaterial({ color: 0xedeae3 }),
+      floor_bath_tile: new THREE.MeshBasicMaterial({ color: 0xe8eeec }),
+      floor_stone_patio: new THREE.MeshBasicMaterial({ color: 0xe7e5df }),
+      floor_concrete: new THREE.MeshBasicMaterial({ color: 0xe4e6e8 }),
+      floor_grass: new THREE.MeshBasicMaterial({ color: 0xe4ece0 }),
+      slab_foundation: new THREE.MeshBasicMaterial({ color: 0xe2e5e8 }),
+      ceiling: new THREE.MeshBasicMaterial({ color: 0xf9fafb }),
+      stair_riser: new THREE.MeshBasicMaterial({ color: 0xe8ebee }),
+      stair_tread: new THREE.MeshBasicMaterial({ color: 0xf4f5f6 }),
+      railing: new THREE.MeshBasicMaterial({ color: 0x2d333b }),
+      ground_yard: new THREE.MeshBasicMaterial({ color: 0xf1f3f5 }),
+    };
+
+    // Critic-Mask Flat Unlit Exact-RGB Materials
+    this.critic = {
+      wall: new THREE.MeshBasicMaterial({ color: 0xff00ff, side: THREE.DoubleSide }),
+      opening: new THREE.MeshBasicMaterial({ color: 0x00ffff, side: THREE.DoubleSide }),
+      stair: new THREE.MeshBasicMaterial({ color: 0xffff00, side: THREE.DoubleSide }),
+    };
+
+    this.sketchLineMaterial = new THREE.LineBasicMaterial({
+      color: 0x1f262e,
+      transparent: true,
+      opacity: 0.78,
+    });
+
+    // Save base opacities so scaling respects glass transparency
+    this._allAdjustable = [];
+    for (const palette of [this.realistic, this.sketch]) {
+      for (const [key, mat] of Object.entries(palette)) {
+        if (key === 'ground_yard') continue;
+        const baseOpacity = mat.transparent ? mat.opacity : 1.0;
+        mat.userData.baseOpacity = baseOpacity;
+        mat.userData.alwaysTransparent = mat.transparent;
+        mat.userData.materialKey = key;
+        this._allAdjustable.push(mat);
+      }
+    }
+  }
+
+  getWallMaterialKey(type) {
+    switch (type) {
+      case 'exterior': return 'wall_exterior';
+      case 'mamad': return 'wall_mamad';
+      case 'column': return 'wall_column';
+      case 'low_wall': return 'wall_low';
+      case 'shaft': return 'wall_shaft';
+      case 'interior':
+      default:
+        return 'wall_interior';
+    }
+  }
+
+  getFloorMaterialKey(floorMaterial) {
+    switch (floorMaterial) {
+      case 'wood': return 'floor_wood';
+      case 'bath_tile': return 'floor_bath_tile';
+      case 'stone_patio': return 'floor_stone_patio';
+      case 'concrete': return 'floor_concrete';
+      case 'grass': return 'floor_grass';
+      case 'porcelain_tile':
+      default:
+        return 'floor_porcelain_tile';
+    }
+  }
+
+  getMaterial(key, mode = this.renderMode, criticRole = null) {
+    if (mode === 'critic-mask') {
+      if (criticRole === 'wall') return this.critic.wall;
+      if (criticRole === 'opening') return this.critic.opening;
+      if (criticRole === 'stair') return this.critic.stair;
+      return this.critic.wall;
+    }
+    const palette = mode === 'sketch' ? this.sketch : this.realistic;
+    return palette[key] || palette.wall_interior;
+  }
+
+  setOpacity(value) {
+    const clamped = Math.min(1, Math.max(0, Number(value)));
+    this.opacity = clamped;
+    const isTransparent = clamped < 0.995;
+
+    for (const mat of this._allAdjustable) {
+      const baseOp = mat.userData.baseOpacity ?? 1.0;
+      const alwaysTrans = mat.userData.alwaysTransparent === true;
+      const key = mat.userData.materialKey || '';
+      const isFloorOrSlab = key.startsWith('floor_') || key === 'slab_foundation';
+
+      if (alwaysTrans) {
+        mat.transparent = true;
+        mat.opacity = baseOp * clamped;
+        mat.depthWrite = false;
+      } else {
+        mat.transparent = isTransparent;
+        // Fade floor finishes slightly faster in X-Ray so 2D plan underneath stays crystal clear
+        mat.opacity = isTransparent && isFloorOrSlab ? clamped * 0.55 : clamped;
+        mat.depthWrite = !isTransparent;
+      }
+      mat.needsUpdate = true;
+    }
+
+    this.sketchLineMaterial.opacity = Math.max(0.2, clamped * 0.82);
+  }
+}

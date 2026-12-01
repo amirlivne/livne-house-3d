@@ -1,0 +1,29 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Dependencies & Build Outputs
+node_modules/
+dist/
+_site/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+
+# Temporary verification captures & bulky debug diffs
+critic/captures/
+critic/output/
+critic/alignment_diff.png
+critic/cad_wall_mask_debug.png
+critic/report.json
+scripts/verify_overlay_*.png
+
+# Local env files
+.env
+.env.*
