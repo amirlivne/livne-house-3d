@@ -22,7 +22,7 @@
 
   <!-- Main HUD Overlay -->
   <div id="hud-root">
-    <!-- Top Header & Camera Presets Bar -->
+    <!-- Top Header Bar -->
     <header class="hud-topbar">
       <div class="brand-badge">
         <div class="brand-dot"></div>
@@ -32,11 +32,10 @@
         </div>
       </div>
 
-      <div class="preset-bar" id="preset-bar" role="toolbar" aria-label="Camera Presets"></div>
-
       <div class="topbar-actions">
         <button class="pill-btn active" id="btn-nav-orbit" title="Orbit Camera (1)">Orbit</button>
         <button class="pill-btn" id="btn-nav-walk" title="Walkthrough Mode (2)">Walkthrough</button>
+        <button class="pill-btn" id="btn-reset-view" title="Reset Camera View (R)">Reset</button>
         <button class="pill-btn icon-only" id="btn-toggle-panel" title="Toggle Controls Panel (H)">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="4" y1="6" x2="20" y2="6"></line>
@@ -167,7 +166,7 @@
       <!-- Controls Legend -->
       <section class="panel-section hint-section">
         <div id="controls-hint">
-          <b>Orbit:</b> Drag to rotate · Right-drag pan · Scroll zoom · WASD move
+          <b>Orbit:</b> Drag rotate · Right-drag pan · Middle-drag POV · Scroll zoom · WASD move
         </div>
       </section>
     </aside>

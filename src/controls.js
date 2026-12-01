@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const WALK_EYE_HEIGHT = 1.65;
+const MAX_POV_PITCH = THREE.MathUtils.degToRad(85);
 
 export class CameraController {
   constructor(domElement, { onCameraChange } = {}) {
@@ -34,16 +35,24 @@ export class CameraController {
     this.orbit = new OrbitControls(this.perspCamera, domElement);
     this.orbit.enableDamping = true;
     this.orbit.dampingFactor = 0.08;
-    this.orbit.maxPolarAngle = Math.PI * 0.494;
+    // Allow full ±85° vertical look range so middle-button POV rotation hands back cleanly with zero snap
+    this.orbit.minPolarAngle = 0.08;
+    this.orbit.maxPolarAngle = Math.PI - 0.08;
     this.orbit.minDistance = 0.8;
     this.orbit.maxDistance = 68.0;
+    // Free middle mouse button exclusively for in-place POV look-around
+    this.orbit.mouseButtons.MIDDLE = null;
     this.orbit.target.set(0, 1.0, 0);
     this.orbit.update();
 
-    // Walkthrough state (yaw around Y, pitch around local X)
+    // Walkthrough & Middle-Button POV look-around state (yaw around Y, pitch around local X)
     this.walkYaw = 0;
     this.walkPitch = 0;
     this._draggingWalk = false;
+    this._draggingPov = false;
+    this._povYaw = 0;
+    this._povPitch = 0;
+    this._povTargetDist = 10;
     this._lastMouseX = 0;
     this._lastMouseY = 0;
 
@@ -191,6 +200,8 @@ export class CameraController {
     const euler = new THREE.Euler(this.walkPitch, this.walkYaw, 0, 'YXZ');
     this.perspCamera.quaternion.setFromEuler(euler);
     this.perspCamera.updateMatrixWorld(true);
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.perspCamera.quaternion);
+    this.orbit.target.copy(this.perspCamera.position).addScaledVector(forward, 5.0);
   }
 
   setCameraImmediate(pos, target) {
@@ -374,10 +385,75 @@ export class CameraController {
       }
     }
 
-    // 3. Orbit damping update
-    if (this.viewMode === 'perspective' && this.navMode === 'orbit') {
+    // 3. Orbit damping update (paused while middle-drag POV look is active)
+    if (this.viewMode === 'perspective' && this.navMode === 'orbit' && !this._draggingPov) {
       this.orbit.update();
     }
+  }
+
+  _beginPovDrag(clientX, clientY) {
+    this._tween = null;
+    this._draggingPov = true;
+    this._lastMouseX = clientX;
+    this._lastMouseY = clientY;
+
+    const dir = new THREE.Vector3();
+    this.perspCamera.getWorldDirection(dir);
+    this._povYaw = Math.atan2(-dir.x, -dir.z);
+    this._povPitch = THREE.MathUtils.clamp(
+      Math.asin(THREE.MathUtils.clamp(dir.y, -0.996, 0.996)),
+      -MAX_POV_PITCH,
+      MAX_POV_PITCH
+    );
+
+    if (this.navMode === 'orbit') {
+      this._povTargetDist = Math.max(0.5, this.perspCamera.position.distanceTo(this.orbit.target));
+      this.orbit.enabled = false;
+    } else {
+      this.walkYaw = this._povYaw;
+      this.walkPitch = this._povPitch;
+    }
+  }
+
+  _updatePovDrag(dx, dy) {
+    const sensitivity = 0.0042;
+    this._povYaw -= dx * sensitivity;
+    this._povPitch = THREE.MathUtils.clamp(
+      this._povPitch - dy * sensitivity,
+      -MAX_POV_PITCH,
+      MAX_POV_PITCH
+    );
+
+    const euler = new THREE.Euler(this._povPitch, this._povYaw, 0, 'YXZ');
+    this.perspCamera.quaternion.setFromEuler(euler);
+    this.perspCamera.updateMatrixWorld(true);
+
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.perspCamera.quaternion);
+    if (this.navMode === 'orbit') {
+      this.orbit.target.copy(this.perspCamera.position).addScaledVector(forward, this._povTargetDist);
+    } else {
+      this.walkYaw = this._povYaw;
+      this.walkPitch = this._povPitch;
+      this.orbit.target.copy(this.perspCamera.position).addScaledVector(forward, 5.0);
+    }
+
+    this.onCameraChange();
+  }
+
+  _endPovDrag() {
+    if (!this._draggingPov) return;
+    this._draggingPov = false;
+
+    if (this.navMode === 'orbit' && this.viewMode === 'perspective') {
+      this.orbit.enabled = true;
+      // Sync OrbitControls internal spherical cleanly without damping drift/snap
+      const prevDamp = this.orbit.enableDamping;
+      this.orbit.enableDamping = false;
+      this.orbit.update();
+      this.orbit.enableDamping = prevDamp;
+    }
+
+    this.onCameraChange();
   }
 
   _bindEvents() {
@@ -386,8 +462,29 @@ export class CameraController {
       this._tween = null;
     });
 
+    // Block Chrome native middle-click auto-scroll icon on pointerdown/mousedown/auxclick
+    this.domElement.addEventListener('pointerdown', (e) => {
+      if (e.button === 1) {
+        e.preventDefault();
+      }
+    });
+
+    this.domElement.addEventListener('auxclick', (e) => {
+      if (e.button === 1) {
+        e.preventDefault();
+      }
+    });
+
     this.domElement.addEventListener('mousedown', (e) => {
-      if (this.navMode === 'walk' && this.viewMode === 'perspective' && e.button === 0) {
+      if (this.viewMode !== 'perspective') return;
+
+      if (e.button === 1) {
+        e.preventDefault();
+        this._beginPovDrag(e.clientX, e.clientY);
+        return;
+      }
+
+      if (this.navMode === 'walk' && e.button === 0) {
         this._tween = null;
         this._draggingWalk = true;
         this._lastMouseX = e.clientX;
@@ -395,12 +492,28 @@ export class CameraController {
       }
     });
 
-    window.addEventListener('mouseup', () => {
-      this._draggingWalk = false;
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 1 || this._draggingPov) {
+        this._endPovDrag();
+      }
+      if (e.button === 0 || !this._draggingPov) {
+        this._draggingWalk = false;
+      }
     });
 
     window.addEventListener('mousemove', (e) => {
-      if (this.navMode !== 'walk' || this.viewMode !== 'perspective') return;
+      if (this.viewMode !== 'perspective') return;
+
+      if (this._draggingPov) {
+        const dx = e.clientX - this._lastMouseX;
+        const dy = e.clientY - this._lastMouseY;
+        this._lastMouseX = e.clientX;
+        this._lastMouseY = e.clientY;
+        this._updatePovDrag(dx, dy);
+        return;
+      }
+
+      if (this.navMode !== 'walk') return;
 
       const isLocked = document.pointerLockElement === this.domElement;
       if (!isLocked && !this._draggingWalk) return;
@@ -412,8 +525,9 @@ export class CameraController {
 
       const sensitivity = isLocked ? 0.0022 : 0.0042;
       this.walkYaw -= dx * sensitivity;
-      this.walkPitch = THREE.MathUtils.clamp(this.walkPitch - dy * sensitivity, -1.35, 1.35);
+      this.walkPitch = THREE.MathUtils.clamp(this.walkPitch - dy * sensitivity, -MAX_POV_PITCH, MAX_POV_PITCH);
       this._applyWalkOrientation();
+      this.onCameraChange();
     });
 
     // Optional double-click pointer lock in Walkthrough mode
@@ -446,6 +560,7 @@ export class CameraController {
     window.addEventListener('blur', () => {
       this.keys.clear();
       this._draggingWalk = false;
+      this._endPovDrag();
     });
   }
 }

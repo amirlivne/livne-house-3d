@@ -62,10 +62,10 @@ Edit `public/plans/<snapshot-id>/house-plan.json` (or preview edits live via **L
 - **3D Opacity & X-Ray**: Smooth `0%–100%` opacity slider + 1-click **X-Ray (35%)** / **Solid (100%)** toggle to inspect 3D wall alignment directly against the calibrated 2D floor plan underlay (`CAD` / `Colored` / `Off`).
 - **Lighting & Sun**: Sun time-of-day slider, sun azimuth slider, shadows toggle, warm interior room lights toggle, and master Lighting On/Off switch.
 - **Navigation**:
-  - **Orbit Mode** (`1`): Left-drag orbit, right-drag pan, scroll zoom, `WASD` / Arrow keys horizontal pan (`Shift` faster).
-  - **Walkthrough Mode** (`2`): First-person eye height (`1.65m`), `WASD` / Arrow keys walk, drag to look (double-click to toggle pointer lock), `Shift` sprint.
+  - **Orbit Mode** (`1`): Left-drag orbit, right-drag pan, **middle-drag (mouse wheel press) rotate POV in-place**, scroll zoom, `WASD` / Arrow keys horizontal pan (`Shift` faster).
+  - **Walkthrough Mode** (`2`): First-person eye height (`1.65m`), `WASD` / Arrow keys walk, left-drag or **middle-drag rotate POV** (double-click to toggle pointer lock), `Shift` sprint.
   - **Interactive BEV Minimap**: Live viewpoint dot + directional FOV cone; click anywhere on the minimap to move/focus the camera.
-- **Hotkeys**: `1` Orbit · `2` Walkthrough · `X` Toggle X-Ray · `C` Toggle 3.0m Ceiling · `H` Toggle Control Panel.
+- **Hotkeys**: `1` Orbit · `2` Walkthrough · `R` Reset View · `X` Toggle X-Ray · `C` Toggle 3.0m Ceiling · `H` Toggle Control Panel.
 
 ## GitHub Pages Deployment
 

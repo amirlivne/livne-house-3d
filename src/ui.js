@@ -9,9 +9,9 @@ export class HudController {
     this.els = {
       hudRoot: document.getElementById('hud-root'),
       statusBadge: document.getElementById('plan-status-badge'),
-      presetBar: document.getElementById('preset-bar'),
       btnNavOrbit: document.getElementById('btn-nav-orbit'),
       btnNavWalk: document.getElementById('btn-nav-walk'),
+      btnResetView: document.getElementById('btn-reset-view'),
       btnTogglePanel: document.getElementById('btn-toggle-panel'),
       controlPanel: document.getElementById('control-panel'),
 
@@ -117,48 +117,13 @@ export class HudController {
     }
   }
 
-  _formatPresetPillLabel(preset) {
-    if (preset.shortName) return preset.shortName;
-    const shortMap = {
-      overview: 'Overview',
-      bev: 'BEV',
-      living: 'Living',
-      kitchen: 'Kitchen',
-      master: 'Master',
-      mamad: 'Mamad',
-      bedroom1: 'Bedroom 1',
-      patio: 'West Patio',
-      entry: 'Entry',
-      courtyard: 'Courtyard',
-    };
-    if (preset.id && shortMap[preset.id]) return shortMap[preset.id];
-    const name = String(preset.name || preset.id || '');
-    return name.replace(/\s*\([^)]*\)\s*/g, '').trim();
+  populatePresets(_presets) {
+    // Top per-room preset pill bar intentionally removed for an uncluttered viewport;
+    // programmatic presets remain available via window.__HOUSE_APP__.goToPreset(id).
   }
 
-  populatePresets(presets) {
-    const bar = this.els.presetBar;
-    bar.innerHTML = '';
-    this._presetButtons.clear();
-
-    for (const preset of presets || []) {
-      const btn = document.createElement('button');
-      btn.className = 'preset-btn';
-      btn.textContent = this._formatPresetPillLabel(preset);
-      btn.title = preset.name || preset.id;
-      btn.dataset.presetId = preset.id;
-      btn.addEventListener('click', () => {
-        this.app.goToPreset(preset.id, { animate: true });
-      });
-      bar.appendChild(btn);
-      this._presetButtons.set(preset.id, btn);
-    }
-  }
-
-  setActivePreset(presetId) {
-    for (const [id, btn] of this._presetButtons.entries()) {
-      btn.classList.toggle('active', id === presetId);
-    }
+  setActivePreset(_presetId) {
+    // No-op when preset bar is hidden.
   }
 
   setPlanSubtitle(text) {
@@ -186,10 +151,10 @@ export class HudController {
 
     if (state.navMode === 'walk') {
       this.els.controlsHint.innerHTML =
-        '<b>Walk:</b> WASD / Arrows move · Drag to look · Double-click lock pointer · Shift faster';
+        '<b>Walk:</b> WASD / Arrows move · Drag or Middle-drag POV · Double-click lock · Shift faster';
     } else {
       this.els.controlsHint.innerHTML =
-        '<b>Orbit:</b> Drag rotate · Right-drag pan · Scroll zoom · WASD move';
+        '<b>Orbit:</b> Drag rotate · Right-drag pan · Middle-drag POV · Scroll zoom · WASD move';
     }
 
     // Render Mode
@@ -232,6 +197,14 @@ export class HudController {
   _bindEvents() {
     this.els.btnNavOrbit.addEventListener('click', () => this.app.setNavigationMode('orbit'));
     this.els.btnNavWalk.addEventListener('click', () => this.app.setNavigationMode('walk'));
+    this.els.btnResetView?.addEventListener('click', () => {
+      const presets = this.app.planData?.cameraPresets || [];
+      const fallbackId = presets.find((p) => p.id === 'overview')?.id || presets[0]?.id;
+      if (fallbackId) {
+        this.app.setNavigationMode('orbit');
+        this.app.goToPreset(fallbackId, { animate: true });
+      }
+    });
 
     this.els.btnTogglePanel.addEventListener('click', () => {
       this.els.controlPanel.classList.toggle('collapsed');
@@ -363,6 +336,9 @@ export class HudController {
       }
       if (e.code === 'KeyC') {
         this.app.setCeilingVisible(!this.app.state.ceilingVisible);
+      }
+      if (e.code === 'KeyR') {
+        this.els.btnResetView?.click();
       }
     });
   }

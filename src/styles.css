@@ -85,7 +85,6 @@ body {
 }
 
 .brand-badge,
-.preset-bar,
 .topbar-actions {
   pointer-events: auto;
   background: var(--bg-glass);
@@ -100,9 +99,9 @@ body {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 7px 12px;
+  padding: 7px 14px;
   flex-shrink: 0;
-  max-width: 240px;
+  max-width: 340px;
 }
 
 .brand-dot {
@@ -122,53 +121,13 @@ body {
 }
 
 .brand-subtitle {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-secondary);
   line-height: 1.25;
-  max-width: 196px;
+  max-width: 290px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.preset-bar {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  padding: 4px;
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.preset-bar::-webkit-scrollbar {
-  display: none;
-}
-
-.preset-btn {
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-secondary);
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 500;
-  padding: 5px 9px;
-  border-radius: var(--radius-md);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.preset-btn:hover {
-  color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.preset-btn.active {
-  color: #ffffff;
-  background: var(--accent-soft);
-  border-color: var(--accent-border);
 }
 
 .topbar-actions {
@@ -674,9 +633,6 @@ input[type="checkbox"]:checked + .switch::after {
 }
 
 @media (max-width: 900px) {
-  .preset-bar {
-    display: none;
-  }
   .hud-panel {
     width: 236px;
   }
