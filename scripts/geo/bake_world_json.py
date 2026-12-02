@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
 Bakes offline-ready geospatial world assets for Livne House 3D (Gush 19959, Helka 297, Migrash 4):
-  1. public/plans/v1-base-floor1/world/site-geo.json
-  2. public/plans/v1-base-floor1/world/terrain-dem.json
-  3. public/plans/v1-base-floor1/world/osm-context.json
+  1. public/world/site-geo.json
+  2. public/world/terrain-dem.json
+  3. public/world/osm-context.json
 
 100% pure Python stdlib (zero pip dependencies):
   - Bit-exact PNG decoder for AWS Mapzen Terrarium DEM tiles (no ColorSync gamma shift)
@@ -18,7 +18,7 @@ import struct
 import zlib
 
 CACHE_DIR = "/tmp/livne_geo_cache"
-OUT_DIR = "/Users/amirlivne/.gemini/antigravity/scratch/livne-house-3d/public/plans/v1-base-floor1/world"
+OUT_DIR = "/Users/amirlivne/.gemini/antigravity/scratch/livne-house-3d/public/world"
 
 # Exact CAD Parcel 297 survey pegs from @cad-extractor (clockwise NW -> NE -> SE -> SW)
 CAD_PARCEL = [

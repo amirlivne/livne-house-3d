@@ -30,7 +30,7 @@ def main():
 
     snap_dir = os.path.join(PUBLIC_DIR, "plans", "v1-base-floor1")
     plan_path = os.path.join(snap_dir, "house-plan.json")
-    world_dir = os.path.join(snap_dir, "world")
+    world_dir = os.path.join(PUBLIC_DIR, "world")
 
     with open(plan_path, "r", encoding="utf-8") as f:
         plan = json.load(f)

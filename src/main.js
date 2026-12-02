@@ -53,6 +53,7 @@ class LivneHouseApp {
       doorsOpen: true,
       worldMode: 'real-world',
       parcelVisible: true,
+      fenceVisible: true,
       hasGmapsKey: Boolean(savedGmapsKey),
       googleTilesStatus: '',
       lightingEnabled: true,
@@ -65,6 +66,7 @@ class LivneHouseApp {
     };
 
     this._gmapsKey = savedGmapsKey;
+    this._worldInitialized = false;
     this.planData = null;
     this.registry = { defaultPlan: null, plans: [] };
     this.customPlans = [];
@@ -284,6 +286,11 @@ class LivneHouseApp {
       this.setParcelOverlayVisible(parcel === '1');
     }
 
+    const fence = p.get('fence');
+    if (fence === '0' || fence === '1') {
+      this.setFenceVisible(fence === '1');
+    }
+
     const furn = p.get('furn');
     if (furn === '0' || furn === '1') {
       this.setFurnitureVisible(furn === '1');
@@ -369,6 +376,8 @@ class LivneHouseApp {
 
     this.worldManager.setWorldMode(this.state.worldMode);
     this.worldManager.setParcelOverlayVisible(this.state.parcelVisible);
+    this.worldManager.setFenceVisible?.(this.state.fenceVisible);
+    this.worldManager.setOpacity?.(this.state.opacity);
     this.worldManager.setRenderStyle(this.state.renderMode);
     this.worldManager.updateSun(this.lighting.getSolarInfo());
 
@@ -589,6 +598,7 @@ class LivneHouseApp {
     url.searchParams.set('furn', this.state.furnitureVisible ? '1' : '0');
     url.searchParams.set('world', this.state.worldMode);
     url.searchParams.set('parcel', this.state.parcelVisible ? '1' : '0');
+    url.searchParams.set('fence', this.state.fenceVisible ? '1' : '0');
     url.searchParams.set('light', this.state.lightingEnabled ? '1' : '0');
     url.searchParams.set('shadows', this.state.shadowsEnabled ? '1' : '0');
     url.searchParams.set('int', this.state.interiorLightsEnabled ? '1' : '0');
@@ -625,7 +635,12 @@ class LivneHouseApp {
     this.furnitureBuilder.build(data);
     this.furnitureBuilder.setVisible(this.state.furnitureVisible);
 
-    await this.worldManager.init(this.scene, this.renderer, this.cameraCtrl.perspCamera, data, basePath);
+    // Initialize shared fixed site world (./world/) ONCE so switching plan snapshots
+    // preserves the terrain, OSM context, GovMap plot boundary, and 1.5m vine border fence cleanly.
+    if (!this._worldInitialized) {
+      await this.worldManager.init(this.scene, this.renderer, this.cameraCtrl.perspCamera, data, basePath);
+      this._worldInitialized = true;
+    }
 
     this.minimap.setPlanData(data, basePath);
     this.minimap.setSolarInfo(this.lighting.getSolarInfo());
@@ -696,6 +711,7 @@ class LivneHouseApp {
     const clamped = Math.min(1, Math.max(0, Number(value)));
     this.state.opacity = clamped;
     this.materialLib.setOpacity(clamped);
+    this.worldManager?.setOpacity?.(clamped);
     this.hud.syncState(this.state);
     this.renderOnce();
   }
@@ -745,6 +761,13 @@ class LivneHouseApp {
   setParcelOverlayVisible(visible) {
     this.state.parcelVisible = Boolean(visible);
     this.worldManager.setParcelOverlayVisible(this.state.parcelVisible);
+    this.hud.syncState(this.state);
+    this.renderOnce();
+  }
+
+  setFenceVisible(visible) {
+    this.state.fenceVisible = Boolean(visible);
+    this.worldManager.setFenceVisible?.(this.state.fenceVisible);
     this.hud.syncState(this.state);
     this.renderOnce();
   }
@@ -1054,6 +1077,7 @@ class LivneHouseApp {
       setDoorsOpen: (val) => this.setDoorsOpen(val),
       setWorldMode: (mode) => this.setWorldMode(mode),
       setParcelOverlayVisible: (val) => this.setParcelOverlayVisible(val),
+      setFenceVisible: (val) => this.setFenceVisible(val),
       setGoogleMapsApiKey: (key) => this.setGoogleMapsApiKey(key),
       setLightingEnabled: (val) => this.setLightingEnabled(val),
       setShadowsEnabled: (val) => this.setShadowsEnabled(val),

@@ -16,15 +16,22 @@ Then open [http://127.0.0.1:5173/](http://127.0.0.1:5173/) in Chrome.
 
 ## Architecture & Snapshot Workflow
 
-All architectural geometry and calibrated 2D floor plan underlays live under `public/plans/`, indexed by `public/plans/index.json`:
+The project follows a clean 3-layer separation between viewer code (`src/`), shared fixed site environment (`public/world/`), and lightweight versioned architectural plan snapshots (`public/plans/`):
 
 ```text
-public/plans/
-├── index.json                  # Snapshot registry (defaultPlan + labeled entries)
-└── v1-base-floor1/
-    ├── house-plan.json         # Authoritative 3D geometry (meters: X=East, Z=South, Y=Up)
-    ├── plan-cad.png            # Calibrated 1:100 dimensioned CAD underlay
-    └── plan-colored.png        # Pixel-registered colored presentation underlay
+src/                            # Three.js viewer, materials, solar, world engine & UI
+public/
+├── world/                      # Shared across ALL plan snapshots (Gush 19959 · Helka 297 · Lot 4)
+│   ├── site-geo.json           # GovMap WFS + 1:250 Survey Map anchor & parcel geometry
+│   ├── terrain-dem.json        # 1.3km AWS Terrarium 3D elevation grid
+│   ├── satellite-ortho.jpg     # Calibrated z=18 aerial orthophoto
+│   └── osm-context.json        # Surrounding OSM 3D buildings, roads & trees
+└── plans/
+    ├── index.json              # Snapshot registry (defaultPlan + labeled entries)
+    └── v1-base-floor1/
+        ├── house-plan.json     # Authoritative 3D geometry (meters: X=East, Z=South, Y=Up)
+        ├── plan-cad.png        # Full-parcel 39×26m dimensioned CAD underlay
+        └── plan-colored.png    # Pixel-registered colored presentation underlay
 ```
 
 ### Creating & Iterating Plan Snapshots
@@ -52,7 +59,7 @@ Edit `public/plans/<snapshot-id>/house-plan.json` (or preview edits live via **L
 - **Full-State URL Routing** (all parameters restored identically on load):
   - `plan=<snapshot-id>` — active registered snapshot.
   - `cam=px,py,pz,tx,ty,tz` — exact camera position & look-at target (to 3 decimals).
-  - `nav=orbit|fp-walk|fp-fly` (legacy `walk` supported), `view=perspective|ortho-bev`, `style=realistic|sketch`, `op=0..100`, `underlay=cad|colored|none`, `ceil=1|0`, `doors=1|0`, `furn=1|0`, `world=real-world|google-3d-tiles|lawn`, `parcel=1|0`, `light=1|0`, `shadows=1|0`, `int=1|0`, `date=YYYY-MM-DD`, `time=HH:MM`.
+  - `nav=orbit|fp-walk|fp-fly` (legacy `walk` supported), `view=perspective|ortho-bev`, `style=realistic|sketch`, `op=0..100`, `underlay=cad|colored|none`, `ceil=1|0`, `doors=1|0`, `furn=1|0`, `world=real-world|google-3d-tiles|lawn`, `parcel=1|0`, `fence=1|0`, `light=1|0`, `shadows=1|0`, `int=1|0`, `date=YYYY-MM-DD`, `time=HH:MM`.
   - `critic=1` — hides the HUD overlay for clean automated captures.
 - **New Tab ↗ / Copy Link**: Captures the complete current view, rendering mode, toggles, world mode, and solar date/time into a shareable URL (or opens it directly in a new tab).
 - **Bookmark / Export ↓**: Save labeled plan + camera bookmarks in your browser or export the active `house-plan.json`.
@@ -63,7 +70,7 @@ Edit `public/plans/<snapshot-id>/house-plan.json` (or preview edits live via **L
 - **Toggleable 3D Furniture (`F`)**: 39 CAD-aligned procedural 3D furniture & fixture pieces across all rooms (L-sofa, coffee table, angled armchairs, dining table + 6 chairs, L-kitchen counter + island + appliances, beds, wardrobes, bath vanities, frameless showers, laundry pair) supporting Realistic, Sketch, and X-Ray Opacity modes.
 - **Real-World Geospatial Placement (`Gush 19959 · Helka 297 · Lot 4`)**:
   - Anchored via official GovMap WFS cadastral geometry (`0.25cm` corner RMSE, `32.96720°N, 35.09612°E`, `northAngleDeg = -16.17°`, `18.74m` ASL).
-  - **Real World** mode (default, zero API key needed): 1.3km AWS Terrarium 3D elevation terrain, z=18 satellite orthophoto, 87 real OSM 3D neighboring buildings, 104 roads, 47 Mediterranean trees, Rayleigh/Mie atmospheric scattering sky dome, and toggleable GovMap parcel boundary overlay.
+  - **Real World** mode (default, zero API key needed): 1.3km AWS Terrarium 3D elevation terrain, z=18 satellite orthophoto, 87 real OSM 3D neighboring buildings, 104 roads, 47 Mediterranean trees, Rayleigh/Mie atmospheric scattering sky dome, toggleable GovMap parcel boundary overlay, and a shared **1.5m × 0.30m living climbing vine property border fence** (`Border Fence (1.5m Vine)`, ON by default across all plans and world modes).
   - **3D Tiles** mode (`jeantimex/geospatial` style): Optional Google Photorealistic 3D Tiles via NASA `3d-tiles-renderer` anchored with exact WGS84 ECEF ↔ House local transform (API key stored locally in browser `localStorage` only, or via `?gmapsKey=...`).
   - **Lawn** mode: Clean isolated architectural yard fallback.
 - **3D Opacity & X-Ray**: Smooth `0%–100%` opacity slider + 1-click **X-Ray (35%)** / **Solid (100%)** toggle to inspect 3D wall alignment directly against the calibrated 2D floor plan underlay (`CAD` / `Colored` / `Off`).
@@ -85,4 +92,4 @@ Edit `public/plans/<snapshot-id>/house-plan.json` (or preview edits live via **L
 
 The viewer uses 100% relative asset paths (`./src/...`, `./plans/...`) so it works identically at the domain root or under a repository subpath (`https://<user>.github.io/<repo>/`).
 
-`.github/workflows/deploy-pages.yml` automatically assembles `_site/` (`index.html`, `src/`, and `public/plans/` → `_site/plans/`) and deploys to GitHub Pages on every push to `main` (or manual workflow dispatch). Enable **Settings → Pages → Source: GitHub Actions** in your repository once pushed.
+`.github/workflows/deploy-pages.yml` automatically assembles `_site/` (`index.html`, `src/`, `public/world/` → `_site/world/`, and `public/plans/` → `_site/plans/`) and deploys to GitHub Pages on every push to `main` (or manual workflow dispatch). Enable **Settings → Pages → Source: GitHub Actions** in your repository once pushed.

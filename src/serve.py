@@ -2,6 +2,7 @@
 """
 Lightweight zero-dependency dev server for Livne House 3D.
 Mirrors Vite's publicDir behavior:
+  - /world/* -> public/world/*
   - /plans/* -> public/plans/*
   - /*       -> project root/*
 Sets proper ES module MIME types and no-cache headers for live development & verification.

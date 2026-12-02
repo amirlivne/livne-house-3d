@@ -27,9 +27,14 @@ export function resolveSnapshotAssetCandidates(planBasePath, assetUrl) {
   }
 
   let primary;
-  if (raw.startsWith('/plans/')) {
+  if (raw.startsWith('/plans/') || raw.startsWith('/world/')) {
     primary = `.${raw}`;
-  } else if (raw.startsWith('./plans/') || raw.startsWith('plans/')) {
+  } else if (
+    raw.startsWith('./plans/') ||
+    raw.startsWith('plans/') ||
+    raw.startsWith('./world/') ||
+    raw.startsWith('world/')
+  ) {
     primary = raw.startsWith('./') ? raw : `./${raw}`;
   } else if (raw.startsWith('/')) {
     primary = `.${raw}`;
@@ -40,7 +45,7 @@ export function resolveSnapshotAssetCandidates(planBasePath, assetUrl) {
   }
 
   const candidates = [primary];
-  if (primary.startsWith('./plans/')) {
+  if (primary.startsWith('./plans/') || primary.startsWith('./world/')) {
     candidates.push(`./public/${primary.slice(2)}`);
   }
   return candidates;

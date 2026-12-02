@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """
 Snapshot Registry CLI for Livne House 3D plans (public/plans/).
+Shared site/world assets live in public/world/ and are shared across all snapshots;
+cloning only copies lightweight plan files (house-plan.json, plan-cad.png, plan-colored.png).
 
 Examples:
   python3 scripts/snapshot.py list
@@ -66,7 +68,7 @@ def cmd_clone(args):
 
     if os.path.exists(dst_dir):
         shutil.rmtree(dst_dir)
-    shutil.copytree(src_dir, dst_dir)
+    shutil.copytree(src_dir, dst_dir, ignore=shutil.ignore_patterns("world", ".DS_Store", "*.tmp"))
 
     label = args.label or dst_id
     date_str = args.date or datetime.date.today().isoformat()

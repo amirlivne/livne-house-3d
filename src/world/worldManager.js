@@ -1,6 +1,32 @@
 import * as THREE from 'three';
-import { resolveSnapshotAssetCandidates } from '../planAssets.js';
 import { AtmosphericSky } from './atmosphere.js';
+import { VineBorderFence } from './vineFence.js';
+
+/**
+ * Resolves subpath-safe candidate URLs for shared site-wide world assets under ./world/.
+ * Works cleanly under local serve.py (/world/*), Vite (public/world/*), GitHub Pages
+ * subpaths (https://<user>.github.io/<repo>/world/*), and plain static root servers.
+ */
+function resolveSharedWorldCandidates(filename, customWorldBase = null) {
+  const clean = String(filename || '').replace(/^\.?\/*/, '');
+  const list = [];
+  if (customWorldBase) {
+    const base = String(customWorldBase).replace(/\/+$/, '');
+    list.push(`${base}/${clean}`);
+  }
+  const relPrimary = `./world/${clean}`;
+  if (typeof window !== 'undefined' && window.location?.href) {
+    try {
+      list.push(new URL(relPrimary, window.location.href).href);
+      list.push(new URL(`./public/world/${clean}`, window.location.href).href);
+      return [...new Set(list)];
+    } catch (_) {
+      // Fall back to plain relative strings
+    }
+  }
+  list.push(relPrimary, `./public/world/${clean}`);
+  return [...new Set(list)];
+}
 
 const WGS84_A = 6378137.0;
 const WGS84_F = 1.0 / 298.257223563;
@@ -193,16 +219,19 @@ export class WorldManager {
     this.camera = camera;
 
     this.planData = null;
-    this.basePath = './plans/v1-base-floor1';
+    this.basePath = './world';
 
     this.worldMode = 'real-world'; // 'real-world' | 'google-3d-tiles' | 'lawn'
     this.renderStyle = 'realistic'; // 'realistic' | 'sketch' | 'critic-mask'
     this.parcelOverlayVisible = true;
+    this.fenceVisible = true;
+    this.opacity = 1.0;
 
     this.siteGeo = null;
     this.terrainDem = null;
     this.osmContext = null;
     this.solarInfo = null;
+    this._worldAssetsLoaded = false;
 
     this.googleMapsApiKey = '';
     this.tilesElevationOffsetM = 0.0;
@@ -233,7 +262,9 @@ export class WorldManager {
     this.parcelGroup = new THREE.Group();
     this.parcelGroup.name = 'govmapParcelOverlayGroup';
 
-    this.root.add(this.realWorldGroup, this.tilesContainer, this.parcelGroup);
+    this.vineFence = new VineBorderFence(renderer);
+
+    this.root.add(this.realWorldGroup, this.tilesContainer, this.parcelGroup, this.vineFence.group);
 
     this.sky = null;
     this.worldFog = new THREE.Fog(0xc7dcf0, 260, 1180);
@@ -253,14 +284,22 @@ export class WorldManager {
   }
 
   /**
-   * Initializes WorldManager, attaches to scene, and loads GovMap/DEM/Ortho/OSM assets.
+   * Initializes WorldManager, attaches to scene, and loads shared ./world/ assets once.
+   * Subsequent calls (e.g. when switching plan snapshots) reuse the already-loaded fixed site world.
    */
-  async init(scene, renderer, camera, planData = null, basePath = './plans/v1-base-floor1') {
+  async init(scene, renderer, camera, planData = null, worldBasePath = null) {
     if (scene) this.scene = scene;
-    if (renderer) this.renderer = renderer;
+    if (renderer) {
+      this.renderer = renderer;
+      if (this.vineFence) this.vineFence.renderer = renderer;
+    }
     if (camera) this.camera = camera;
     if (planData) this.planData = planData;
-    if (basePath) this.basePath = basePath;
+
+    // Optional per-plan custom world override only if explicitly declared in planData.meta.worldPath
+    const explicitWorldBase =
+      planData?.meta?.worldPath ||
+      (typeof worldBasePath === 'string' && worldBasePath.endsWith('/world') ? worldBasePath : null);
 
     if (!this._initialized && this.scene) {
       this.scene.add(this.root);
@@ -268,9 +307,14 @@ export class WorldManager {
       this._initialized = true;
     }
 
-    await this.loadWorldAssets(this.basePath);
-    this._rebuildRealWorld();
-    this._rebuildParcelOverlay();
+    if (!this._worldAssetsLoaded || explicitWorldBase) {
+      await this.loadWorldAssets(explicitWorldBase);
+      this._rebuildRealWorld();
+      this._rebuildParcelOverlay();
+      this._rebuildVineFence();
+      this._worldAssetsLoaded = true;
+    }
+
     this._applyState();
 
     if (this.solarInfo) {
@@ -305,15 +349,9 @@ export class WorldManager {
     return { ...this._tilesStatus };
   }
 
-  async _fetchJsonWithFallback(relPath) {
-    const candidates = [
-      ...resolveSnapshotAssetCandidates(this.basePath, relPath),
-      ...resolveSnapshotAssetCandidates('./plans/v1-base-floor1', relPath),
-    ];
-    const seen = new Set();
+  async _fetchJsonWithFallback(filename, customWorldBase = null) {
+    const candidates = resolveSharedWorldCandidates(filename, customWorldBase);
     for (const url of candidates) {
-      if (seen.has(url)) continue;
-      seen.add(url);
       try {
         const res = await fetch(url, { cache: 'no-cache' });
         if (res.ok) return await res.json();
@@ -324,20 +362,16 @@ export class WorldManager {
     return null;
   }
 
-  _loadTextureWithFallback(relPath) {
-    const candidates = [
-      ...resolveSnapshotAssetCandidates(this.basePath, relPath),
-      ...resolveSnapshotAssetCandidates('./plans/v1-base-floor1', relPath),
-    ];
-    const unique = [...new Set(candidates)];
+  _loadTextureWithFallback(filename, customWorldBase = null) {
+    const candidates = resolveSharedWorldCandidates(filename, customWorldBase);
     const loader = new THREE.TextureLoader();
     const maxAniso = this.renderer ? Math.min(16, this.renderer.capabilities.getMaxAnisotropy()) : 8;
 
     return new Promise((resolve) => {
       const tryIdx = (idx) => {
-        if (idx >= unique.length) return resolve(null);
+        if (idx >= candidates.length) return resolve(null);
         loader.load(
-          unique[idx],
+          candidates[idx],
           (tex) => {
             tex.colorSpace = THREE.SRGBColorSpace;
             tex.anisotropy = maxAniso;
@@ -354,13 +388,13 @@ export class WorldManager {
     });
   }
 
-  async loadWorldAssets(basePath = this.basePath) {
-    this.basePath = basePath;
+  async loadWorldAssets(customWorldBase = null) {
+    this.basePath = customWorldBase || './world';
     const [siteGeo, terrainDem, osmContext, orthoTex] = await Promise.all([
-      this._fetchJsonWithFallback('world/site-geo.json'),
-      this._fetchJsonWithFallback('world/terrain-dem.json'),
-      this._fetchJsonWithFallback('world/osm-context.json'),
-      this._loadTextureWithFallback('world/satellite-ortho.jpg'),
+      this._fetchJsonWithFallback('site-geo.json', customWorldBase),
+      this._fetchJsonWithFallback('terrain-dem.json', customWorldBase),
+      this._fetchJsonWithFallback('osm-context.json', customWorldBase),
+      this._loadTextureWithFallback('satellite-ortho.jpg', customWorldBase),
     ]);
 
     if (siteGeo) this.siteGeo = siteGeo;
@@ -713,6 +747,27 @@ export class WorldManager {
   }
 
   /**
+   * Builds the shared 1.50m x 0.30m climbing vine border fence directly from
+   * public/world/site-geo.json's exact Gush 19959 · Helka 297 · Lot 4 parcel perimeter.
+   */
+  _rebuildVineFence() {
+    if (!this.vineFence) return;
+    const parcelPts =
+      this.siteGeo?.parcel?.localXZ ||
+      this.siteGeo?.parcel?.localPolygon ||
+      this.planData?.meta?.site?.cadParcelPolygon || [
+        [-12.0633, -9.7818],
+        [12.9473, -9.7818],
+        [13.0573, 10.2164],
+        [-11.9363, 10.2164],
+      ];
+    this.vineFence.build(parcelPts);
+    this.vineFence.setVisible(this.fenceVisible);
+    this.vineFence.setOpacity(this.opacity);
+    this.vineFence.setRenderStyle(this.renderStyle);
+  }
+
+  /**
    * Switches between 'real-world', 'google-3d-tiles', and 'lawn'.
    */
   setWorldMode(mode) {
@@ -903,6 +958,27 @@ export class WorldManager {
     this._applyState();
   }
 
+  setFenceVisible(visible) {
+    this.fenceVisible = Boolean(visible);
+    if (this.vineFence) {
+      this.vineFence.setVisible(this.fenceVisible);
+    }
+    this._applyState();
+  }
+
+  isFenceVisible() {
+    return this.fenceVisible;
+  }
+
+  setOpacity(opacity) {
+    const val = THREE.MathUtils.clamp(Number(opacity), 0, 1);
+    if (!Number.isFinite(val)) return;
+    this.opacity = val;
+    if (this.vineFence) {
+      this.vineFence.setOpacity(val);
+    }
+  }
+
   setRenderStyle(style) {
     this.renderStyle = style || 'realistic';
     this._applyState();
@@ -956,6 +1032,7 @@ export class WorldManager {
     this.root.visible = !isCritic;
     if (isCritic) {
       if (this.sky) this.sky.setRenderStyle('critic-mask');
+      if (this.vineFence) this.vineFence.setRenderStyle('critic-mask');
       return;
     }
 
@@ -967,6 +1044,13 @@ export class WorldManager {
     this.realWorldGroup.visible = showRealWorld;
     this.tilesContainer.visible = showTiles;
     this.parcelGroup.visible = this.parcelOverlayVisible;
+
+    // Shared 1.5m vine border fence stays visible in Real World, 3D Tiles, AND Lawn modes
+    if (this.vineFence) {
+      this.vineFence.setVisible(this.fenceVisible);
+      this.vineFence.setRenderStyle(this.renderStyle);
+      this.vineFence.setOpacity(this.opacity);
+    }
 
     // Swap realistic vs architectural sketch materials cleanly
     if (this._terrainMesh) {
@@ -1047,6 +1131,8 @@ export class WorldManager {
       cornerRmseCm: aln.cornerRmseCm ?? 0.25,
       worldMode: this.worldMode,
       parcelOverlayVisible: this.parcelOverlayVisible,
+      fenceVisible: this.fenceVisible,
+      fenceMetrics: this.vineFence ? this.vineFence.getMetrics() : null,
       hasGoogleApiKey: Boolean(this.googleMapsApiKey),
       tilesStatus: this.getTilesStatus(),
       osmStats: this.osmContext?.stats || null,
@@ -1058,6 +1144,10 @@ export class WorldManager {
     this._clearGroup(this.terrainGroup);
     this._clearGroup(this.osmGroup);
     this._clearGroup(this.parcelGroup);
+    if (this.vineFence) {
+      this.vineFence.dispose();
+      this.vineFence = null;
+    }
     if (this._orthoTexture) {
       this._orthoTexture.dispose();
       this._orthoTexture = null;

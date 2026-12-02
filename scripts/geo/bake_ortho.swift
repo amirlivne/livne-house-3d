@@ -26,7 +26,7 @@ let M_PER_DEG_LON = RN * COS_P * Double.pi / 180.0
 
 let CACHE_DIR = "/tmp/livne_geo_cache"
 let ORTHO_DIR = "\(CACHE_DIR)/ortho_z18"
-let OUT_DIR = "/Users/amirlivne/.gemini/antigravity/scratch/livne-house-3d/public/plans/v1-base-floor1/world"
+let OUT_DIR = "/Users/amirlivne/.gemini/antigravity/scratch/livne-house-3d/public/world"
 let OUT_JPG = "\(OUT_DIR)/satellite-ortho.jpg"
 let VERIFY_PNG = "\(CACHE_DIR)/verify_ortho_alignment.png"
 
