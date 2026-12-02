@@ -54,6 +54,7 @@ class LivneHouseApp {
       worldMode: 'real-world',
       parcelVisible: true,
       fenceVisible: true,
+      neighborsVisible: true,
       hasGmapsKey: Boolean(savedGmapsKey),
       googleTilesStatus: '',
       lightingEnabled: true,
@@ -291,6 +292,11 @@ class LivneHouseApp {
       this.setFenceVisible(fence === '1');
     }
 
+    const neighbors = p.get('neighbors');
+    if (neighbors === '0' || neighbors === '1') {
+      this.setNeighborsVisible(neighbors === '1');
+    }
+
     const furn = p.get('furn');
     if (furn === '0' || furn === '1') {
       this.setFurnitureVisible(furn === '1');
@@ -377,6 +383,7 @@ class LivneHouseApp {
     this.worldManager.setWorldMode(this.state.worldMode);
     this.worldManager.setParcelOverlayVisible(this.state.parcelVisible);
     this.worldManager.setFenceVisible?.(this.state.fenceVisible);
+    this.worldManager.setNeighborsVisible?.(this.state.neighborsVisible);
     this.worldManager.setOpacity?.(this.state.opacity);
     this.worldManager.setRenderStyle(this.state.renderMode);
     this.worldManager.updateSun(this.lighting.getSolarInfo());
@@ -599,6 +606,7 @@ class LivneHouseApp {
     url.searchParams.set('world', this.state.worldMode);
     url.searchParams.set('parcel', this.state.parcelVisible ? '1' : '0');
     url.searchParams.set('fence', this.state.fenceVisible ? '1' : '0');
+    url.searchParams.set('neighbors', this.state.neighborsVisible ? '1' : '0');
     url.searchParams.set('light', this.state.lightingEnabled ? '1' : '0');
     url.searchParams.set('shadows', this.state.shadowsEnabled ? '1' : '0');
     url.searchParams.set('int', this.state.interiorLightsEnabled ? '1' : '0');
@@ -768,6 +776,13 @@ class LivneHouseApp {
   setFenceVisible(visible) {
     this.state.fenceVisible = Boolean(visible);
     this.worldManager.setFenceVisible?.(this.state.fenceVisible);
+    this.hud.syncState(this.state);
+    this.renderOnce();
+  }
+
+  setNeighborsVisible(visible) {
+    this.state.neighborsVisible = Boolean(visible);
+    this.worldManager.setNeighborsVisible?.(this.state.neighborsVisible);
     this.hud.syncState(this.state);
     this.renderOnce();
   }
@@ -1078,6 +1093,7 @@ class LivneHouseApp {
       setWorldMode: (mode) => this.setWorldMode(mode),
       setParcelOverlayVisible: (val) => this.setParcelOverlayVisible(val),
       setFenceVisible: (val) => this.setFenceVisible(val),
+      setNeighborsVisible: (val) => this.setNeighborsVisible(val),
       setGoogleMapsApiKey: (key) => this.setGoogleMapsApiKey(key),
       setLightingEnabled: (val) => this.setLightingEnabled(val),
       setShadowsEnabled: (val) => this.setShadowsEnabled(val),

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { AtmosphericSky } from './atmosphere.js';
 import { VineBorderFence } from './vineFence.js';
+import { NeighborHouses } from './neighborHouses.js';
 
 /**
  * Resolves subpath-safe candidate URLs for shared site-wide world assets under ./world/.
@@ -225,6 +226,7 @@ export class WorldManager {
     this.renderStyle = 'realistic'; // 'realistic' | 'sketch' | 'critic-mask'
     this.parcelOverlayVisible = true;
     this.fenceVisible = true;
+    this.neighborsVisible = true;
     this.opacity = 1.0;
 
     this.siteGeo = null;
@@ -263,8 +265,15 @@ export class WorldManager {
     this.parcelGroup.name = 'govmapParcelOverlayGroup';
 
     this.vineFence = new VineBorderFence(renderer);
+    this.neighborHouses = new NeighborHouses();
 
-    this.root.add(this.realWorldGroup, this.tilesContainer, this.parcelGroup, this.vineFence.group);
+    this.root.add(
+      this.realWorldGroup,
+      this.tilesContainer,
+      this.parcelGroup,
+      this.vineFence.group,
+      this.neighborHouses.group
+    );
 
     this.sky = null;
     this.worldFog = new THREE.Fog(0xc7dcf0, 260, 1180);
@@ -312,6 +321,7 @@ export class WorldManager {
       this._rebuildRealWorld();
       this._rebuildParcelOverlay();
       this._rebuildVineFence();
+      this._rebuildNeighborHouses();
       this._worldAssetsLoaded = true;
     }
 
@@ -768,6 +778,18 @@ export class WorldManager {
   }
 
   /**
+   * Builds the shared generic 2-story neighbor houses on GovMap Helka 296 (North / Lot 3)
+   * and Helka 298 (South / Lot 5).
+   */
+  _rebuildNeighborHouses() {
+    if (!this.neighborHouses) return;
+    this.neighborHouses.build(this.siteGeo?.neighbors || null);
+    this.neighborHouses.setVisible(this.neighborsVisible);
+    this.neighborHouses.setOpacity(this.opacity);
+    this.neighborHouses.setRenderStyle(this.renderStyle);
+  }
+
+  /**
    * Switches between 'real-world', 'google-3d-tiles', and 'lawn'.
    */
   setWorldMode(mode) {
@@ -970,12 +992,24 @@ export class WorldManager {
     return this.fenceVisible;
   }
 
+  setNeighborsVisible(visible) {
+    this.neighborsVisible = Boolean(visible);
+    this._applyState();
+  }
+
+  isNeighborsVisible() {
+    return this.neighborsVisible;
+  }
+
   setOpacity(opacity) {
     const val = THREE.MathUtils.clamp(Number(opacity), 0, 1);
     if (!Number.isFinite(val)) return;
     this.opacity = val;
     if (this.vineFence) {
       this.vineFence.setOpacity(val);
+    }
+    if (this.neighborHouses) {
+      this.neighborHouses.setOpacity(val);
     }
   }
 
@@ -1033,6 +1067,7 @@ export class WorldManager {
     if (isCritic) {
       if (this.sky) this.sky.setRenderStyle('critic-mask');
       if (this.vineFence) this.vineFence.setRenderStyle('critic-mask');
+      if (this.neighborHouses) this.neighborHouses.setRenderStyle('critic-mask');
       return;
     }
 
@@ -1050,6 +1085,15 @@ export class WorldManager {
       this.vineFence.setVisible(this.fenceVisible);
       this.vineFence.setRenderStyle(this.renderStyle);
       this.vineFence.setOpacity(this.opacity);
+    }
+
+    // Shared generic neighbor houses (Helka 296 North & Helka 298 South) visible in Real World & Lawn;
+    // automatically hidden in Google 3D Tiles (where Google provides real buildings) and critic-mask
+    if (this.neighborHouses) {
+      const showNeighbors = this.neighborsVisible && this.worldMode !== 'google-3d-tiles';
+      this.neighborHouses.setVisible(showNeighbors);
+      this.neighborHouses.setRenderStyle(this.renderStyle);
+      this.neighborHouses.setOpacity(this.opacity);
     }
 
     // Swap realistic vs architectural sketch materials cleanly
@@ -1133,6 +1177,8 @@ export class WorldManager {
       parcelOverlayVisible: this.parcelOverlayVisible,
       fenceVisible: this.fenceVisible,
       fenceMetrics: this.vineFence ? this.vineFence.getMetrics() : null,
+      neighborsVisible: this.neighborsVisible,
+      neighborSummary: this.neighborHouses ? this.neighborHouses.getSummary() : [],
       hasGoogleApiKey: Boolean(this.googleMapsApiKey),
       tilesStatus: this.getTilesStatus(),
       osmStats: this.osmContext?.stats || null,
@@ -1147,6 +1193,10 @@ export class WorldManager {
     if (this.vineFence) {
       this.vineFence.dispose();
       this.vineFence = null;
+    }
+    if (this.neighborHouses) {
+      this.neighborHouses.dispose();
+      this.neighborHouses = null;
     }
     if (this._orthoTexture) {
       this._orthoTexture.dispose();

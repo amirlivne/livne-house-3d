@@ -264,7 +264,9 @@ def compute_site_geo():
     rmse_cm = round(math.sqrt(sq_sum / 4.0) * 100.0, 2)
 
     # Also convert neighboring GovMap parcels (optional subtle context)
+    # and extract authoritative North (Helka 296 / Migrash 3) & South (Helka 298 / Migrash 5) neighbor lots
     neighbor_parcels = []
+    adjacent_neighbors_raw = {}
     nb_path = os.path.join(CACHE_DIR, "govmap_neighbors_3857.json")
     if os.path.exists(nb_path):
         with open(nb_path) as f:
@@ -283,10 +285,12 @@ def compute_site_geo():
             else:
                 continue
             pts = []
+            wgs_pts = []
             for pt in ring[:-1]:
                 la, lo = merc3857_to_wgs84(pt[0], pt[1])
                 lx, lz = wgs84_to_local(la, lo)
-                pts.append([round(lx, 2), round(lz, 2)])
+                pts.append([round(lx, 4), round(lz, 4)])
+                wgs_pts.append([round(la, 8), round(lo, 8)])
             if len(pts) >= 3:
                 cx_nb = sum(pt[0] for pt in pts) / len(pts)
                 cz_nb = sum(pt[1] for pt in pts) / len(pts)
@@ -295,8 +299,108 @@ def compute_site_geo():
                         "gush": gnum,
                         "helka": pnum,
                         "areaSqm": round(float(p.get("shape_area") or 0), 1),
-                        "polygon": pts,
+                        "polygon": [[round(pt[0], 2), round(pt[1], 2)] for pt in pts],
                     })
+                if gnum == 19959 and pnum in (296, 298):
+                    adjacent_neighbors_raw[pnum] = {
+                        "props": p,
+                        "local_pts": pts,
+                        "wgs_pts": wgs_pts,
+                    }
+
+    def build_neighbor_lot(helka_num, side, migrash_num):
+        rec = adjacent_neighbors_raw.get(helka_num)
+        if not rec:
+            return None
+        pts = rec["local_pts"]
+        # Pick true 4 corners (NW, NE, SE, SW) ignoring any collinear edge vertex (e.g. Helka 298 east mid-node)
+        cx_l = sum(q[0] for q in pts) / len(pts)
+        cz_l = sum(q[1] for q in pts) / len(pts)
+        nw = min(pts, key=lambda q: (q[0] - cx_l) + (q[1] - cz_l))
+        ne = max(pts, key=lambda q: (q[0] - cx_l) - (q[1] - cz_l))
+        se = max(pts, key=lambda q: (q[0] - cx_l) + (q[1] - cz_l))
+        sw = min(pts, key=lambda q: (q[0] - cx_l) - (q[1] - cz_l))
+        corners = [nw, ne, se, sw]
+
+        # Edge lengths & orientation parallel to north/south edges
+        north_dx = ne[0] - nw[0]
+        north_dz = ne[1] - nw[1]
+        edge_heading_rad = math.atan2(north_dz, north_dx)
+        len_n = math.hypot(north_dx, north_dz)
+        len_e = math.hypot(se[0] - ne[0], se[1] - ne[1])
+        len_s = math.hypot(se[0] - sw[0], se[1] - sw[1])
+        len_w = math.hypot(sw[0] - nw[0], sw[1] - nw[1])
+
+        # Legal Taba ג/10926 setbacks: 3.0m North, 3.0m South, 3.0m West (park 459), 4.0m East (road 480)
+        sb = {"north": 3.0, "south": 3.0, "west": 3.0, "east": 4.0}
+        # Compute exact inset corners via bilinear interpolation along parcel edges
+        def lerp2(a, b, t):
+            return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+
+        def lot_uv(u, v):
+            top = lerp2(nw, ne, u)
+            bot = lerp2(sw, se, u)
+            return lerp2(top, bot, v)
+
+        u_min = sb["west"] / ((len_n + len_s) * 0.5)
+        u_max = 1.0 - sb["east"] / ((len_n + len_s) * 0.5)
+        v_min = sb["north"] / ((len_w + len_e) * 0.5)
+        v_max = 1.0 - sb["south"] / ((len_w + len_e) * 0.5)
+
+        env_nw = [round(v, 4) for v in lot_uv(u_min, v_min)]
+        env_ne = [round(v, 4) for v in lot_uv(u_max, v_min)]
+        env_se = [round(v, 4) for v in lot_uv(u_max, v_max)]
+        env_sw = [round(v, 4) for v in lot_uv(u_min, v_max)]
+        env_poly = [env_nw, env_ne, env_se, env_sw]
+        env_cx = round(sum(q[0] for q in env_poly) / 4.0, 4)
+        env_cz = round(sum(q[1] for q in env_poly) / 4.0, 4)
+
+        lot_cx = sum(q[0] for q in corners) / 4.0
+        lot_cz = sum(q[1] for q in corners) / 4.0
+        cent_lat, cent_lon = local_to_wgs84(lot_cx, lot_cz)
+        itm_e = origin_itm_e + (lot_cx * cos_a - lot_cz * sin_a)
+        itm_n = origin_itm_n + (-lot_cx * sin_a - lot_cz * cos_a)
+        wgs_corners = []
+        for q in corners:
+            la, lo = local_to_wgs84(q[0], q[1])
+            wgs_corners.append([round(la, 8), round(lo, 8)])
+
+        side_title = "North" if side == "north" else "South"
+        return {
+            "side": side,
+            "gush": 19959,
+            "helka": helka_num,
+            "migrash": migrash_num,
+            "label": f"{side_title} Neighbor · Gush 19959 · Helka {helka_num} · Lot {migrash_num}",
+            "hebrewLabel": f"גוש 19959 · חלקה {helka_num} · מגרש {migrash_num}",
+            "govmapObjectId": rec["props"].get("objectid"),
+            "areaSqm": round(float(rec["props"].get("shape_area") or 500.0), 2),
+            "edgeLengthsM": {
+                "north": round(len_n, 3),
+                "east": round(len_e, 3),
+                "south": round(len_s, 3),
+                "west": round(len_w, 3),
+            },
+            "localXZ": corners,
+            "wgs84": wgs_corners,
+            "centroidLocalXZ": [round(lot_cx, 4), round(lot_cz, 4)],
+            "centroidWgs84": [round(cent_lat, 8), round(cent_lon, 8)],
+            "centroidItm": [round(itm_e, 3), round(itm_n, 3)],
+            "setbacksM": sb,
+            "buildingEnvelopeLocalXZ": env_poly,
+            "envelopeCenterXZ": [env_cx, env_cz],
+            "envelopeSizeM": [
+                round(math.hypot(env_ne[0] - env_nw[0], env_ne[1] - env_nw[1]), 3),
+                round(math.hypot(env_sw[0] - env_nw[0], env_sw[1] - env_nw[1]), 3),
+            ],
+            "edgeHeadingRad": round(edge_heading_rad, 6),
+        }
+
+    neighbors_structured = []
+    for hnum, side, mnum in [(296, "north", 3), (298, "south", 5)]:
+        nl = build_neighbor_lot(hnum, side, mnum)
+        if nl:
+            neighbors_structured.append(nl)
 
     ellip_h = round(CAD_ELEVATION_M + EGM96_GEOID_UNDULATION_M, 2)
     origin_ecef = wgs84_to_ecef(origin_lat, origin_lon, ellip_h)
@@ -372,6 +476,7 @@ def compute_site_geo():
             "lotSpotElevationsM": [18.85, 19.03, 19.13, 19.15, 19.19, 19.24],
             "eastRoadManholesM": {"southTL": 18.74, "southIL": 17.19, "northTL": 18.62, "northIL": 17.03},
         },
+        "neighbors": neighbors_structured,
         "neighborParcels": neighbor_parcels,
     }
     return site_geo, local_to_wgs84, wgs84_to_local, gov_local_poly
@@ -540,9 +645,10 @@ def poly_area_xz(pts):
     return abs(a) * 0.5
 
 
-def build_osm_context(wgs84_to_local, parcel_poly, sample_height):
+def build_osm_context(wgs84_to_local, parcel_poly, sample_height, excluded_polys=None):
     with open(os.path.join(CACHE_DIR, "osm_raw.json")) as f:
         osm = json.load(f)
+    excluded_polys = excluded_polys or [parcel_poly]
 
     nodes = {}
     for el in osm.get("elements", []):
@@ -593,8 +699,8 @@ def build_osm_context(wgs84_to_local, parcel_poly, sample_height):
             cz = sum(p[1] for p in pts) / len(pts)
             if abs(cx) > HALF_SPAN_M - 25 or abs(cz) > HALF_SPAN_M - 25:
                 continue
-            # Filter out any OSM building inside our own Helka 297 parcel!
-            if signed_dist_to_poly(cx, cz, parcel_poly) < 1.5:
+            # Filter out any OSM building inside Helka 297 or our North (296) / South (298) generic neighbor lots
+            if any(signed_dist_to_poly(cx, cz, ep) < 1.5 for ep in excluded_polys):
                 filtered_own_parcel += 1
                 continue
             area = poly_area_xz(pts)
@@ -711,7 +817,19 @@ def main():
     site_geo, local_to_wgs84, wgs84_to_local, parcel_poly = compute_site_geo()
     terrain_dem, sample_height, origin_dem_m = build_terrain_dem(local_to_wgs84, parcel_poly)
     site_geo["anchor"]["demElevationM"] = round(origin_dem_m, 2)
-    osm_context = build_osm_context(wgs84_to_local, parcel_poly, sample_height)
+
+    # Sample terrain ground elevation for North (296) & South (298) neighbor lots
+    excluded_polys = [parcel_poly]
+    for nb in site_geo.get("neighbors", []):
+        excluded_polys.append(nb["localXZ"])
+        env_pts = nb["buildingEnvelopeLocalXZ"]
+        ec = nb["envelopeCenterXZ"]
+        ys = [sample_height(ec[0], ec[1])] + [sample_height(p[0], p[1]) for p in env_pts]
+        # Seat ground-floor level near high side of lot grade (with -1.4m foundation skirt down into slope)
+        nb["terrainGroundY"] = round(max(ys), 3)
+        nb["terrainMinY"] = round(min(ys), 3)
+
+    osm_context = build_osm_context(wgs84_to_local, parcel_poly, sample_height, excluded_polys=excluded_polys)
 
     with open(os.path.join(OUT_DIR, "site-geo.json"), "w", encoding="utf-8") as f:
         json.dump(site_geo, f, indent=2, ensure_ascii=False)

@@ -60,6 +60,7 @@ export class HudController {
       btnWorldLawn: document.getElementById('btn-world-lawn'),
       chkParcel: document.getElementById('chk-parcel'),
       chkFence: document.getElementById('chk-fence'),
+      chkNeighbors: document.getElementById('chk-neighbors'),
       gmapsKeyRow: document.getElementById('gmaps-key-row'),
       inputGmapsKey: document.getElementById('input-gmaps-key'),
       btnApplyGmapsKey: document.getElementById('btn-apply-gmaps-key'),
@@ -262,6 +263,7 @@ export class HudController {
     this.els.btnWorldLawn?.classList.toggle('active', state.worldMode === 'lawn');
     if (this.els.chkParcel) this.els.chkParcel.checked = Boolean(state.parcelVisible);
     if (this.els.chkFence) this.els.chkFence.checked = Boolean(state.fenceVisible);
+    if (this.els.chkNeighbors) this.els.chkNeighbors.checked = Boolean(state.neighborsVisible);
     if (this.els.gmapsKeyRow) {
       this.els.gmapsKeyRow.classList.toggle('hidden', state.worldMode !== 'google-3d-tiles');
     }
@@ -446,6 +448,7 @@ export class HudController {
     this.els.btnWorldLawn?.addEventListener('click', () => this.app.setWorldMode('lawn'));
     this.els.chkParcel?.addEventListener('change', (e) => this.app.setParcelOverlayVisible(e.target.checked));
     this.els.chkFence?.addEventListener('change', (e) => this.app.setFenceVisible(e.target.checked));
+    this.els.chkNeighbors?.addEventListener('change', (e) => this.app.setNeighborsVisible(e.target.checked));
 
     this.els.btnApplyGmapsKey?.addEventListener('click', () => {
       const key = (this.els.inputGmapsKey?.value || '').trim();

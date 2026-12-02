@@ -59,7 +59,7 @@ Edit `public/plans/<snapshot-id>/house-plan.json` (or preview edits live via **L
 - **Full-State URL Routing** (all parameters restored identically on load):
   - `plan=<snapshot-id>` — active registered snapshot.
   - `cam=px,py,pz,tx,ty,tz` — exact camera position & look-at target (to 3 decimals).
-  - `nav=orbit|fp-walk|fp-fly` (legacy `walk` supported), `view=perspective|ortho-bev`, `style=realistic|sketch`, `op=0..100`, `underlay=cad|colored|none`, `ceil=1|0`, `doors=1|0`, `furn=1|0`, `world=real-world|google-3d-tiles|lawn`, `parcel=1|0`, `fence=1|0`, `light=1|0`, `shadows=1|0`, `int=1|0`, `date=YYYY-MM-DD`, `time=HH:MM`.
+  - `nav=orbit|fp-walk|fp-fly` (legacy `walk` supported), `view=perspective|ortho-bev`, `style=realistic|sketch`, `op=0..100`, `underlay=cad|colored|none`, `ceil=1|0`, `doors=1|0`, `furn=1|0`, `world=real-world|google-3d-tiles|lawn`, `parcel=1|0`, `fence=1|0`, `neighbors=1|0`, `light=1|0`, `shadows=1|0`, `int=1|0`, `date=YYYY-MM-DD`, `time=HH:MM`.
   - `critic=1` — hides the HUD overlay for clean automated captures.
 - **New Tab ↗ / Copy Link**: Captures the complete current view, rendering mode, toggles, world mode, and solar date/time into a shareable URL (or opens it directly in a new tab).
 - **Bookmark / Export ↓**: Save labeled plan + camera bookmarks in your browser or export the active `house-plan.json`.
@@ -70,7 +70,7 @@ Edit `public/plans/<snapshot-id>/house-plan.json` (or preview edits live via **L
 - **Toggleable 3D Furniture (`F`)**: 39 CAD-aligned procedural 3D furniture & fixture pieces across all rooms (L-sofa, coffee table, angled armchairs, dining table + 6 chairs, L-kitchen counter + island + appliances, beds, wardrobes, bath vanities, frameless showers, laundry pair) supporting Realistic, Sketch, and X-Ray Opacity modes.
 - **Real-World Geospatial Placement (`Gush 19959 · Helka 297 · Lot 4`)**:
   - Anchored via official GovMap WFS cadastral geometry (`0.25cm` corner RMSE, `32.96720°N, 35.09612°E`, `northAngleDeg = -16.17°`, `18.74m` ASL).
-  - **Real World** mode (default, zero API key needed): 1.3km AWS Terrarium 3D elevation terrain, z=18 satellite orthophoto, 87 real OSM 3D neighboring buildings, 104 roads, 47 Mediterranean trees, Rayleigh/Mie atmospheric scattering sky dome, toggleable GovMap parcel boundary overlay, and a shared **1.5m × 0.30m living climbing vine property border fence** (`Border Fence (1.5m Vine)`, ON by default across all plans and world modes).
+  - **Real World** mode (default, zero API key needed): 1.3km AWS Terrarium 3D elevation terrain, z=18 satellite orthophoto, 87 real OSM 3D neighboring buildings, 104 roads, 47 Mediterranean trees, Rayleigh/Mie atmospheric scattering sky dome, toggleable GovMap parcel boundary overlay, a shared **1.5m × 0.30m living climbing vine property border fence** (`Border Fence (1.5m Vine)`), and shared 2-story generic **Neighbor Houses** on North Helka 296 & South Helka 298 (`Neighbor Houses (296/298)`, ON by default for realistic solar shading & privacy evaluation).
   - **3D Tiles** mode (`jeantimex/geospatial` style): Optional Google Photorealistic 3D Tiles via NASA `3d-tiles-renderer` anchored with exact WGS84 ECEF ↔ House local transform (API key stored locally in browser `localStorage` only, or via `?gmapsKey=...`).
   - **Lawn** mode: Clean isolated architectural yard fallback.
 - **3D Opacity & X-Ray**: Smooth `0%–100%` opacity slider + 1-click **X-Ray (35%)** / **Solid (100%)** toggle to inspect 3D wall alignment directly against the calibrated 2D floor plan underlay (`CAD` / `Colored` / `Off`).

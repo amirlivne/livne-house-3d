@@ -141,11 +141,11 @@ export class LightingSystem {
       minZ: -10,
       maxZ: 10,
     };
-    const cx = (wb.minX + wb.maxX) * 0.5;
-    const cz = (wb.minZ + wb.maxZ) * 0.5;
-    const halfSpan = Math.max(wb.maxX - wb.minX, wb.maxZ - wb.minZ) * 0.65 + 4.0;
+    // Center shadow box on Helka 297 parcel centroid with ±42m frustum so South (298) & North (296)
+    // 2-story neighbor houses cast full unclipped winter/summer shadows across our yard & house.
+    const halfSpan = Math.max(42.0, Math.max(wb.maxX - wb.minX, wb.maxZ - wb.minZ) * 0.65 + 4.0);
 
-    this.sunCenter = new THREE.Vector3(cx, 0, cz);
+    this.sunCenter = new THREE.Vector3(0.5, 0, 0.2);
     this.sunLight.target.position.copy(this.sunCenter);
 
     const sc = this.sunLight.shadow.camera;
@@ -154,7 +154,7 @@ export class LightingSystem {
     sc.top = halfSpan;
     sc.bottom = -halfSpan;
     sc.near = 2.0;
-    sc.far = halfSpan * 4.5 + 30.0;
+    sc.far = 165.0;
     sc.updateProjectionMatrix();
 
     // Rebuild warm interior lights from room centers
@@ -239,8 +239,8 @@ export class LightingSystem {
     });
 
     const { altitudeDeg, worldDir } = this.solarInfo;
-    const center = this.sunCenter || new THREE.Vector3(0, 0, 0);
-    const dist = 36;
+    const center = this.sunCenter || new THREE.Vector3(0.5, 0, 0.2);
+    const dist = 68;
 
     // Position directional sun light accurately from astronomical worldDir
     const clampedY = Math.max(0.02, worldDir.y);
