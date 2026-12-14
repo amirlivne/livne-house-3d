@@ -74,6 +74,24 @@ export class HudController {
       chkParcel: document.getElementById('chk-parcel'),
       chkFence: document.getElementById('chk-fence'),
       chkNeighbors: document.getElementById('chk-neighbors'),
+      chkShed: document.getElementById('chk-shed'),
+      shedControls: document.getElementById('shed-controls'),
+      shedPresetButtons: Array.from(document.querySelectorAll('.shed-preset-btn')),
+      btnShedPick: document.getElementById('btn-shed-pick'),
+      btnShedRotate: document.getElementById('btn-shed-rotate'),
+      sliderShedWidth: document.getElementById('slider-shed-width'),
+      shedWidthValue: document.getElementById('shed-width-value'),
+      sliderShedDepth: document.getElementById('slider-shed-depth'),
+      shedDepthValue: document.getElementById('shed-depth-value'),
+      sliderShedHeight: document.getElementById('slider-shed-height'),
+      shedHeightValue: document.getElementById('shed-height-value'),
+      sliderShedX: document.getElementById('slider-shed-x'),
+      shedXValue: document.getElementById('shed-x-value'),
+      sliderShedZ: document.getElementById('slider-shed-z'),
+      shedZValue: document.getElementById('shed-z-value'),
+      shedPermitReadout: document.getElementById('shed-permit-readout'),
+      shedPickBanner: document.getElementById('shed-pick-banner'),
+      btnShedPickCancel: document.getElementById('btn-shed-pick-cancel'),
       gmapsKeyRow: document.getElementById('gmaps-key-row'),
       inputGmapsKey: document.getElementById('input-gmaps-key'),
       btnApplyGmapsKey: document.getElementById('btn-apply-gmaps-key'),
@@ -228,7 +246,9 @@ export class HudController {
     }
 
     if (this.els.fpHudBanner) {
-      this.els.fpHudBanner.classList.toggle('hidden', !showFpOverlay || showMeasureBanner);
+      const showShedPickBanner = Boolean(state.hudVisible && state.shedPickMode);
+      this.els.shedPickBanner?.classList.toggle('hidden', !showShedPickBanner);
+      this.els.fpHudBanner.classList.toggle('hidden', !showFpOverlay || showMeasureBanner || showShedPickBanner);
       this.els.fpHudBanner.classList.toggle('locked', Boolean(state.pointerLocked));
       const modeTag = state.fpSubmode === 'fly' ? 'Fly (E/Q vert)' : 'Walk';
       if (state.pointerLocked) {
@@ -317,6 +337,49 @@ export class HudController {
     if (this.els.chkParcel) this.els.chkParcel.checked = Boolean(state.parcelVisible);
     if (this.els.chkFence) this.els.chkFence.checked = Boolean(state.fenceVisible);
     if (this.els.chkNeighbors) this.els.chkNeighbors.checked = Boolean(state.neighborsVisible);
+
+    // Garden Shed / Workshop controls
+    const shed = this.app.getShedState ? this.app.getShedState() : null;
+    const shedVisible = Boolean(shed?.visible);
+    if (this.els.chkShed) this.els.chkShed.checked = shedVisible;
+    this.els.shedControls?.classList.toggle('hidden', !shedVisible);
+    if (shed) {
+      if (this.els.sliderShedWidth) this.els.sliderShedWidth.value = String(shed.width);
+      if (this.els.shedWidthValue) this.els.shedWidthValue.textContent = `${Number(shed.width).toFixed(1)} m`;
+      if (this.els.sliderShedDepth) this.els.sliderShedDepth.value = String(shed.depth);
+      if (this.els.shedDepthValue) this.els.shedDepthValue.textContent = `${Number(shed.depth).toFixed(1)} m`;
+      if (this.els.sliderShedHeight) this.els.sliderShedHeight.value = String(shed.height);
+      if (this.els.shedHeightValue) this.els.shedHeightValue.textContent = `${Number(shed.height).toFixed(2)} m`;
+      if (this.els.sliderShedX) this.els.sliderShedX.value = String(shed.x);
+      if (this.els.shedXValue) this.els.shedXValue.textContent = `${Number(shed.x).toFixed(1)} m`;
+      if (this.els.sliderShedZ) this.els.sliderShedZ.value = String(shed.z);
+      if (this.els.shedZValue) this.els.shedZValue.textContent = `${Number(shed.z).toFixed(1)} m`;
+      if (this.els.btnShedRotate) {
+        const deg = ((Math.round(Number(shed.rotDeg) || 0) % 360) + 360) % 360;
+        this.els.btnShedRotate.textContent = `Rotate 90° (${deg}°)`;
+      }
+      if (this.els.btnShedPick) {
+        this.els.btnShedPick.classList.toggle('pick-active', Boolean(state.shedPickMode));
+        this.els.btnShedPick.textContent = state.shedPickMode ? 'Picking…' : 'Pick Spot';
+      }
+      for (const btn of this.els.shedPresetButtons) {
+        btn.classList.toggle('active', state.shedPreset === btn.dataset.preset);
+      }
+      if (this.els.shedPermitReadout) {
+        const areaStr = Number(shed.areaSqm || shed.width * shed.depth).toFixed(1);
+        const exempt = Boolean(shed.permitExempt);
+        this.els.shedPermitReadout.classList.toggle('permit-ok', exempt);
+        this.els.shedPermitReadout.classList.toggle('permit-needed', !exempt);
+        if (exempt) {
+          this.els.shedPermitReadout.textContent = `${areaStr} m² · Permit-exempt (≤6m², ≤2.05m)`;
+        } else {
+          const reasons = [];
+          if (Number(shed.areaSqm) > 6.01) reasons.push('>6m²');
+          if (Number(shed.height) > 2.06) reasons.push('>2.05m');
+          this.els.shedPermitReadout.textContent = `${areaStr} m² · Needs permit (${reasons.join(', ') || '>6m²'})`;
+        }
+      }
+    }
     if (this.els.gmapsKeyRow) {
       this.els.gmapsKeyRow.classList.toggle('hidden', state.worldMode !== 'google-3d-tiles');
     }
@@ -521,6 +584,42 @@ export class HudController {
     this.els.chkFence?.addEventListener('change', (e) => this.app.setFenceVisible(e.target.checked));
     this.els.chkNeighbors?.addEventListener('change', (e) => this.app.setNeighborsVisible(e.target.checked));
 
+    // Garden Shed / Workshop controls
+    this.els.chkShed?.addEventListener('change', (e) => this.app.setShedVisible(e.target.checked));
+    for (const btn of this.els.shedPresetButtons) {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.preset) {
+          this.app.setShedPreset(btn.dataset.preset);
+        }
+      });
+    }
+    this.els.btnShedPick?.addEventListener('click', () => {
+      this.app.setShedPickMode(!this.app.state.shedPickMode);
+    });
+    this.els.btnShedPickCancel?.addEventListener('click', () => {
+      this.app.setShedPickMode(false);
+    });
+    this.els.btnShedRotate?.addEventListener('click', () => {
+      const cur = this.app.getShedState();
+      const nextRot = ((Math.round(Number(cur?.rotDeg) || 0) + 90) % 360 + 360) % 360;
+      this.app.setShedConfig({ rotDeg: nextRot });
+    });
+    this.els.sliderShedWidth?.addEventListener('input', (e) => {
+      this.app.setShedConfig({ width: Number(e.target.value) });
+    });
+    this.els.sliderShedDepth?.addEventListener('input', (e) => {
+      this.app.setShedConfig({ depth: Number(e.target.value) });
+    });
+    this.els.sliderShedHeight?.addEventListener('input', (e) => {
+      this.app.setShedConfig({ height: Number(e.target.value) });
+    });
+    this.els.sliderShedX?.addEventListener('input', (e) => {
+      this.app.setShedConfig({ x: Number(e.target.value) });
+    });
+    this.els.sliderShedZ?.addEventListener('input', (e) => {
+      this.app.setShedConfig({ z: Number(e.target.value) });
+    });
+
     this.els.btnApplyGmapsKey?.addEventListener('click', () => {
       const key = (this.els.inputGmapsKey?.value || '').trim();
       this.app.setGoogleMapsApiKey(key);
@@ -611,6 +710,11 @@ export class HudController {
     // Clean keyboard shortcuts
     window.addEventListener('keydown', (e) => {
       if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      if (e.code === 'Escape' && this.app.state.shedPickMode) {
+        e.preventDefault();
+        this.app.setShedPickMode(false);
+        return;
+      }
       if (e.code === 'Escape' && this.app.state.measureMode) {
         e.preventDefault();
         this.app.cancelOrExitMeasure();

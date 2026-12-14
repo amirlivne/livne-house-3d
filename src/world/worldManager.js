@@ -3,6 +3,9 @@ import { AtmosphericSky } from './atmosphere.js';
 import { VineBorderFence } from './vineFence.js';
 import { NeighborHouses } from './neighborHouses.js';
 import { PropertyPathways } from './pathways.js';
+import { ShedBuilder, SHED_PRESETS, SHED_LIMITS } from './shedBuilder.js';
+
+export { SHED_PRESETS, SHED_LIMITS };
 
 /**
  * Resolves subpath-safe candidate URLs for shared site-wide world assets under ./world/.
@@ -270,6 +273,7 @@ export class WorldManager {
     this.vineFence = new VineBorderFence(renderer);
     this.neighborHouses = new NeighborHouses();
     this.pathways = new PropertyPathways(renderer);
+    this.shedBuilder = new ShedBuilder(renderer);
 
     this.root.add(
       this.realWorldGroup,
@@ -277,7 +281,8 @@ export class WorldManager {
       this.parcelGroup,
       this.pathways.group,
       this.vineFence.group,
-      this.neighborHouses.group
+      this.neighborHouses.group,
+      this.shedBuilder.group
     );
 
     this.sky = null;
@@ -307,6 +312,7 @@ export class WorldManager {
       this.renderer = renderer;
       if (this.vineFence) this.vineFence.renderer = renderer;
       if (this.pathways) this.pathways.renderer = renderer;
+      if (this.shedBuilder) this.shedBuilder.renderer = renderer;
     }
     if (camera) this.camera = camera;
     if (planData) this.planData = planData;
@@ -1038,6 +1044,31 @@ export class WorldManager {
     this._applyState();
   }
 
+  setShedVisible(visible) {
+    if (!this.shedBuilder) return null;
+    this.shedBuilder.setRenderStyle(this.renderStyle);
+    this.shedBuilder.setOpacity(this.opacity);
+    return this.shedBuilder.setVisible(Boolean(visible));
+  }
+
+  setShedConfig(partialConfig = {}) {
+    if (!this.shedBuilder) return null;
+    this.shedBuilder.setRenderStyle(this.renderStyle);
+    this.shedBuilder.setOpacity(this.opacity);
+    return this.shedBuilder.setConfig(partialConfig);
+  }
+
+  setShedPreset(presetId) {
+    if (!this.shedBuilder) return null;
+    this.shedBuilder.setRenderStyle(this.renderStyle);
+    this.shedBuilder.setOpacity(this.opacity);
+    return this.shedBuilder.setPreset(presetId);
+  }
+
+  getShedState() {
+    return this.shedBuilder ? this.shedBuilder.getState() : null;
+  }
+
   setOpacity(opacity) {
     const val = THREE.MathUtils.clamp(Number(opacity), 0, 1);
     if (!Number.isFinite(val)) return;
@@ -1050,6 +1081,9 @@ export class WorldManager {
     }
     if (this.pathways) {
       this.pathways.setOpacity(val);
+    }
+    if (this.shedBuilder) {
+      this.shedBuilder.setOpacity(val);
     }
   }
 
@@ -1109,6 +1143,7 @@ export class WorldManager {
       if (this.pathways) this.pathways.setRenderStyle('critic-mask');
       if (this.vineFence) this.vineFence.setRenderStyle('critic-mask');
       if (this.neighborHouses) this.neighborHouses.setRenderStyle('critic-mask');
+      if (this.shedBuilder) this.shedBuilder.setRenderStyle('critic-mask');
       return;
     }
 
@@ -1145,6 +1180,12 @@ export class WorldManager {
       this.neighborHouses.setVisible(showNeighbors);
       this.neighborHouses.setRenderStyle(this.renderStyle);
       this.neighborHouses.setOpacity(this.opacity);
+    }
+
+    // Shared parametric garden shed / workshop visible in Real World, Lawn & 3D Tiles (hidden in critic-mask)
+    if (this.shedBuilder) {
+      this.shedBuilder.setRenderStyle(this.renderStyle);
+      this.shedBuilder.setOpacity(this.opacity);
     }
 
     // Swap realistic vs architectural sketch materials cleanly
@@ -1233,6 +1274,7 @@ export class WorldManager {
       pathwaysVisible: this.pathwaysVisible,
       underlayActive: this.underlayActive,
       pathwaySummary: this.pathways ? this.pathways.getSummary() : [],
+      shed: this.getShedState(),
       hasGoogleApiKey: Boolean(this.googleMapsApiKey),
       tilesStatus: this.getTilesStatus(),
       osmStats: this.osmContext?.stats || null,
@@ -1247,6 +1289,10 @@ export class WorldManager {
     if (this.pathways) {
       this.pathways.dispose();
       this.pathways = null;
+    }
+    if (this.shedBuilder) {
+      this.shedBuilder.dispose();
+      this.shedBuilder = null;
     }
     if (this.vineFence) {
       this.vineFence.dispose();

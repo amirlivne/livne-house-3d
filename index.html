@@ -178,6 +178,65 @@
             <input type="checkbox" id="chk-neighbors" checked />
             <span class="switch"></span>
           </label>
+          <label class="toggle-row">
+            <span>Garden Shed / Shop</span>
+            <input type="checkbox" id="chk-shed" />
+            <span class="switch"></span>
+          </label>
+        </div>
+        <div class="shed-controls hidden" id="shed-controls">
+          <div class="shed-preset-row">
+            <button class="season-btn shed-preset-btn" id="btn-shed-nw" data-preset="nw" title="North-West corner behind West Pergola">NW</button>
+            <button class="season-btn shed-preset-btn" id="btn-shed-sw" data-preset="sw" title="South-West corner behind Living Room">SW</button>
+            <button class="season-btn shed-preset-btn" id="btn-shed-n" data-preset="n" title="North garden strip">North</button>
+            <button class="season-btn shed-preset-btn" id="btn-shed-se" data-preset="se" title="South-East beside parking">SE</button>
+          </div>
+          <div class="quick-row">
+            <button class="mini-btn" id="btn-shed-pick" title="Click anywhere on the yard to place the shed (Esc cancels)">Pick Spot</button>
+            <button class="mini-btn" id="btn-shed-rotate" title="Rotate shed 90° clockwise">Rotate 90° (0°)</button>
+          </div>
+          <div class="shed-sliders">
+            <div class="shed-slider-row">
+              <div class="slider-meta">
+                <span>Width</span>
+                <span class="value-readout" id="shed-width-value">3.0 m</span>
+              </div>
+              <input type="range" id="slider-shed-width" min="1.5" max="6.0" step="0.1" value="3.0" />
+            </div>
+            <div class="shed-slider-row">
+              <div class="slider-meta">
+                <span>Depth</span>
+                <span class="value-readout" id="shed-depth-value">2.0 m</span>
+              </div>
+              <input type="range" id="slider-shed-depth" min="1.5" max="5.0" step="0.1" value="2.0" />
+            </div>
+            <div class="shed-slider-row">
+              <div class="slider-meta">
+                <span>Height</span>
+                <span class="value-readout" id="shed-height-value">2.05 m</span>
+              </div>
+              <input type="range" id="slider-shed-height" min="1.8" max="3.0" step="0.05" value="2.05" />
+            </div>
+            <div class="shed-pos-grid">
+              <div class="shed-slider-row">
+                <div class="slider-meta">
+                  <span>Pos X</span>
+                  <span class="value-readout" id="shed-x-value">-9.9 m</span>
+                </div>
+                <input type="range" id="slider-shed-x" min="-11.5" max="12.5" step="0.1" value="-9.9" />
+              </div>
+              <div class="shed-slider-row">
+                <div class="slider-meta">
+                  <span>Pos Z</span>
+                  <span class="value-readout" id="shed-z-value">-8.0 m</span>
+                </div>
+                <input type="range" id="slider-shed-z" min="-9.5" max="9.8" step="0.1" value="-8.0" />
+              </div>
+            </div>
+          </div>
+          <div class="shed-permit-badge permit-ok" id="shed-permit-readout">
+            6.0 m² · Permit-exempt (≤6m², ≤2.05m)
+          </div>
         </div>
         <div class="gmaps-key-box hidden" id="gmaps-key-row">
           <div class="gmaps-input-row">
@@ -282,6 +341,13 @@
       <span id="measure-hud-text">Measure · Click Point 1 (Shift locks axis · Esc exit)</span>
       <button class="measure-banner-btn hidden" id="btn-measure-clear" title="Clear all measurements">Clear</button>
       <button class="measure-banner-btn primary" id="btn-measure-done" title="Exit Measure mode (Esc)">Done</button>
+    </div>
+
+    <!-- Compact Shed Pick-Spot HUD Pill -->
+    <div class="measure-hud-banner hidden" id="shed-pick-banner" role="status" aria-live="polite">
+      <span class="measure-status-dot shed-dot"></span>
+      <span>Click anywhere on the yard to place the shed · Esc cancel</span>
+      <button class="measure-banner-btn primary" id="btn-shed-pick-cancel" title="Cancel spot picking (Esc)">Cancel</button>
     </div>
 
     <!-- Subtle Transient Toast Notification -->

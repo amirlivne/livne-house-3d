@@ -78,6 +78,8 @@ class LivneHouseApp {
       parcelVisible: true,
       fenceVisible: true,
       neighborsVisible: true,
+      shedPickMode: false,
+      shedPreset: 'nw',
       hasGmapsKey: Boolean(savedGmapsKey),
       googleTilesStatus: '',
       lightingEnabled: true,
@@ -207,7 +209,41 @@ class LivneHouseApp {
     this.hud.setHudVisible(this.state.hudVisible);
     this.hud.syncState(this.state);
 
+    this._initShedPickEvents();
     window.addEventListener('resize', () => this._handleResize());
+  }
+
+  _initShedPickEvents() {
+    this._shedPickDown = null;
+    this._shedRaycaster = new THREE.Raycaster();
+    this._shedGroundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (!this.state.shedPickMode || e.button !== 0) return;
+      this._shedPickDown = { x: e.clientX, y: e.clientY };
+    });
+
+    this.canvas.addEventListener('pointerup', (e) => {
+      if (!this.state.shedPickMode || !this._shedPickDown || e.button !== 0) return;
+      const distPx = Math.hypot(e.clientX - this._shedPickDown.x, e.clientY - this._shedPickDown.y);
+      this._shedPickDown = null;
+      if (distPx >= 5) return; // Dragged camera — do not place shed
+
+      const rect = this.canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      this._shedRaycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.cameraCtrl.activeCamera);
+      const hit = new THREE.Vector3();
+      if (this._shedRaycaster.ray.intersectPlane(this._shedGroundPlane, hit)) {
+        const st = this.setShedConfig({ visible: true, x: hit.x, z: hit.z });
+        this.setShedPickMode(false);
+        if (st) {
+          this.hud?.showToast(`Shed placed at (${st.x.toFixed(1)}m, ${st.z.toFixed(1)}m)`, 1600);
+        }
+      }
+    });
   }
 
   _handleResize() {
@@ -318,6 +354,26 @@ class LivneHouseApp {
     const neighbors = p.get('neighbors');
     if (neighbors === '0' || neighbors === '1') {
       this.setNeighborsVisible(neighbors === '1');
+    }
+
+    const shedCfgStr = p.get('shedCfg');
+    if (shedCfgStr) {
+      const nums = shedCfgStr.split(',').map((s) => Number(s.trim()));
+      if (nums.length >= 6 && nums.slice(0, 6).every((n) => Number.isFinite(n))) {
+        this.setShedConfig({
+          x: nums[0],
+          z: nums[1],
+          width: nums[2],
+          depth: nums[3],
+          height: nums[4],
+          rotDeg: nums[5],
+        });
+      }
+    }
+
+    const shedParam = p.get('shed');
+    if (shedParam === '0' || shedParam === '1') {
+      this.setShedVisible(shedParam === '1');
     }
 
     const furn = p.get('furn');
@@ -650,6 +706,21 @@ class LivneHouseApp {
     url.searchParams.set('parcel', this.state.parcelVisible ? '1' : '0');
     url.searchParams.set('fence', this.state.fenceVisible ? '1' : '0');
     url.searchParams.set('neighbors', this.state.neighborsVisible ? '1' : '0');
+    const shed = this.getShedState();
+    if (shed?.visible) {
+      url.searchParams.set('shed', '1');
+      url.searchParams.set(
+        'shedCfg',
+        [
+          Number(shed.x).toFixed(2),
+          Number(shed.z).toFixed(2),
+          Number(shed.width).toFixed(2),
+          Number(shed.depth).toFixed(2),
+          Number(shed.height).toFixed(2),
+          Math.round(Number(shed.rotDeg) || 0),
+        ].join(',')
+      );
+    }
     url.searchParams.set('light', this.state.lightingEnabled ? '1' : '0');
     url.searchParams.set('shadows', this.state.shadowsEnabled ? '1' : '0');
     url.searchParams.set('int', this.state.interiorLightsEnabled ? '1' : '0');
@@ -893,6 +964,69 @@ class LivneHouseApp {
     this.renderOnce();
   }
 
+  setShedVisible(visible) {
+    const next = Boolean(visible);
+    if (!next && this.state.shedPickMode) {
+      this.state.shedPickMode = false;
+      this.canvas.classList.toggle('measure-cursor', Boolean(this.state.measureMode));
+    }
+    const st = this.worldManager.setShedVisible?.(next);
+    this.hud.syncState(this.state);
+    this.renderOnce();
+    return st || this.getShedState();
+  }
+
+  setShedConfig(partialConfig) {
+    if (partialConfig && ('x' in partialConfig || 'z' in partialConfig || 'rotDeg' in partialConfig)) {
+      this.state.shedPreset = null;
+    }
+    const st = this.worldManager.setShedConfig?.(partialConfig);
+    this.hud.syncState(this.state);
+    this.renderOnce();
+    return st || this.getShedState();
+  }
+
+  setShedPreset(presetId) {
+    this.state.shedPreset = String(presetId || '').toLowerCase() || null;
+    const st = this.worldManager.setShedPreset?.(presetId);
+    this.hud.syncState(this.state);
+    this.renderOnce();
+    return st || this.getShedState();
+  }
+
+  setShedPickMode(active) {
+    const next = Boolean(active);
+    if (next) {
+      if (this.state.measureMode) {
+        this.setMeasureMode(false);
+      }
+      if (!this.getShedState()?.visible) {
+        this.worldManager.setShedVisible?.(true);
+      }
+    }
+    this.state.shedPickMode = next;
+    this._shedPickDown = null;
+    this.canvas.classList.toggle('measure-cursor', next || Boolean(this.state.measureMode));
+    this.hud.syncState(this.state);
+    this.renderOnce();
+  }
+
+  getShedState() {
+    return (
+      this.worldManager?.getShedState?.() || {
+        visible: false,
+        x: -9.9,
+        z: -8.0,
+        width: 3.0,
+        depth: 2.0,
+        height: 2.05,
+        rotDeg: 0,
+        areaSqm: 6.0,
+        permitExempt: true,
+      }
+    );
+  }
+
   async setGoogleMapsApiKey(key) {
     const clean = typeof key === 'string' ? key.trim() : '';
     this._gmapsKey = clean;
@@ -1109,6 +1243,10 @@ class LivneHouseApp {
 
   setMeasureMode(active) {
     const next = Boolean(active);
+    if (next && this.state.shedPickMode) {
+      this.state.shedPickMode = false;
+      this._shedPickDown = null;
+    }
     this.state.measureMode = next;
     this.cameraCtrl.setMeasureMode(next);
     this.measureTool.setActive(next);
@@ -1222,6 +1360,7 @@ class LivneHouseApp {
       minimapPose: pose,
       solarInfo: this.getSolarInfo(),
       siteInfo: this.getSiteInfo(),
+      shed: this.getShedState(),
       worldBounds: this.planData?.meta?.planImage?.worldBounds || null,
       wallCount: this.planData?.walls?.length || 0,
       roomCount: this.planData?.rooms?.length || 0,
@@ -1287,6 +1426,11 @@ class LivneHouseApp {
       setParcelOverlayVisible: (val) => this.setParcelOverlayVisible(val),
       setFenceVisible: (val) => this.setFenceVisible(val),
       setNeighborsVisible: (val) => this.setNeighborsVisible(val),
+      setShedVisible: (val) => this.setShedVisible(val),
+      setShedConfig: (cfg) => this.setShedConfig(cfg),
+      setShedPreset: (id) => this.setShedPreset(id),
+      setShedPickMode: (val) => this.setShedPickMode(val),
+      getShedState: () => this.getShedState(),
       setGoogleMapsApiKey: (key) => this.setGoogleMapsApiKey(key),
       setLightingEnabled: (val) => this.setLightingEnabled(val),
       setShadowsEnabled: (val) => this.setShadowsEnabled(val),

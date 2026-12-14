@@ -696,6 +696,90 @@ input[type="range"]::-moz-range-thumb {
   line-height: 1.3;
 }
 
+/* Collapsible Garden Shed / Workshop Planner Controls */
+.shed-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 7px 8px;
+  border-radius: var(--radius-md);
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid var(--border-subtle);
+}
+
+.shed-controls.hidden {
+  display: none;
+}
+
+.shed-preset-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.shed-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.shed-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.shed-slider-row .slider-meta {
+  font-size: 10.5px;
+}
+
+.shed-slider-row .value-readout {
+  font-size: 10.5px;
+}
+
+.shed-pos-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-top: 1px;
+}
+
+.mini-btn.pick-active {
+  background: rgba(14, 165, 233, 0.34);
+  border-color: rgba(56, 189, 248, 0.75);
+  color: #ffffff;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.3);
+}
+
+.shed-permit-badge {
+  font-size: 10px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 7px;
+  border-radius: var(--radius-sm);
+  text-align: center;
+  line-height: 1.3;
+  border: 1px solid transparent;
+}
+
+.shed-permit-badge.permit-ok {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.36);
+  color: #86efac;
+}
+
+.shed-permit-badge.permit-needed {
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(251, 191, 36, 0.42);
+  color: #fcd34d;
+}
+
+.measure-status-dot.shed-dot {
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.85);
+}
+
 .hud-toast {
   position: fixed;
   bottom: 18px;
