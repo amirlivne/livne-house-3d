@@ -162,10 +162,18 @@ export class CameraController {
     const normalized = submode === 'fly' ? 'fly' : 'walk';
     this.fpSubmode = normalized;
     if (this.navMode === 'walk' && normalized === 'walk' && this.viewMode === 'perspective') {
-      const groundY = this.getGroundHeight(this.perspCamera.position.x, this.perspCamera.position.z);
+      const footY = this.perspCamera.position.y - WALK_EYE_HEIGHT;
+      const groundY = this.getGroundHeight(this.perspCamera.position.x, this.perspCamera.position.z, footY);
       this.perspCamera.position.y = groundY + WALK_EYE_HEIGHT;
       this._applyWalkOrientation();
     }
+    this.onCameraChange();
+  }
+
+  setWalkFloorElevation(elevY) {
+    if (this.navMode !== 'walk' || this.viewMode !== 'perspective') return;
+    this.perspCamera.position.y = Number(elevY) + WALK_EYE_HEIGHT;
+    this._applyWalkOrientation();
     this.onCameraChange();
   }
 
@@ -212,10 +220,11 @@ export class CameraController {
           const t = this.orbit.target;
           const clampedX = THREE.MathUtils.clamp(t.x, wb.minX + 1, wb.maxX - 1);
           const clampedZ = THREE.MathUtils.clamp(t.z, wb.minZ + 1, wb.maxZ - 1);
-          const groundY = this.getGroundHeight(clampedX, clampedZ);
+          const groundY = this.getGroundHeight(clampedX, clampedZ, Math.max(0, t.y - 0.5));
           this.perspCamera.position.set(clampedX, groundY + WALK_EYE_HEIGHT, clampedZ);
         } else {
-          const groundY = this.getGroundHeight(pos.x, pos.z);
+          const footY = pos.y - WALK_EYE_HEIGHT;
+          const groundY = this.getGroundHeight(pos.x, pos.z, footY);
           this.perspCamera.position.y = groundY + WALK_EYE_HEIGHT;
         }
       }
@@ -335,16 +344,21 @@ export class CameraController {
     };
   }
 
-  focusWorldPoint(wx, wz) {
+  focusWorldPoint(wx, wz, floorElevation = 0) {
     if (this.viewMode === 'ortho-bev') {
       this.setViewMode('perspective');
     }
 
+    const baseElev = Number.isFinite(floorElevation) ? Number(floorElevation) : 0;
+
     if (this.navMode === 'walk') {
       const dir = new THREE.Vector3();
       this.perspCamera.getWorldDirection(dir);
-      const groundY = this.getGroundHeight(wx, wz);
-      const targetY = this.fpSubmode === 'fly' ? Math.max(groundY + 1.65, this.perspCamera.position.y) : groundY + WALK_EYE_HEIGHT;
+      const groundY = baseElev > 0.5 ? baseElev : this.getGroundHeight(wx, wz, baseElev);
+      const targetY =
+        this.fpSubmode === 'fly'
+          ? Math.max(groundY + 1.65, this.perspCamera.position.y)
+          : groundY + WALK_EYE_HEIGHT;
       const nextPos = [wx, targetY, wz];
       const nextTarget = [wx + dir.x * 4, targetY + dir.y * 4, wz + dir.z * 4];
       this.animateTo(nextPos, nextTarget, 320);
@@ -352,8 +366,9 @@ export class CameraController {
       const offset = this.perspCamera.position.clone().sub(this.orbit.target);
       const dist = offset.length();
       if (dist > 28) offset.multiplyScalar(18 / dist);
-      const nextTarget = [wx, 1.0, wz];
-      const nextPos = [wx + offset.x, Math.max(1.8, 1.0 + offset.y), wz + offset.z];
+      const targetY = baseElev + 1.0;
+      const nextTarget = [wx, targetY, wz];
+      const nextPos = [wx + offset.x, Math.max(baseElev + 1.8, targetY + offset.y), wz + offset.z];
       this.animateTo(nextPos, nextTarget, 360);
     }
   }
@@ -496,8 +511,15 @@ export class CameraController {
           if (this.navMode === 'orbit') {
             this.orbit.target.add(delta);
           } else {
-            const groundY = this.getGroundHeight(this.perspCamera.position.x, this.perspCamera.position.z);
-            this.perspCamera.position.y = groundY + WALK_EYE_HEIGHT;
+            const currentFootY = this.perspCamera.position.y - WALK_EYE_HEIGHT;
+            const groundY = this.getGroundHeight(this.perspCamera.position.x, this.perspCamera.position.z, currentFootY);
+            const targetEyeY = groundY + WALK_EYE_HEIGHT;
+            // Smoothly step up/down stairs while staying dead-locked on flat floors
+            if (Math.abs(targetEyeY - this.perspCamera.position.y) < 0.004) {
+              this.perspCamera.position.y = targetEyeY;
+            } else {
+              this.perspCamera.position.y += (targetEyeY - this.perspCamera.position.y) * Math.min(1, safeDt * 16);
+            }
             this._applyWalkOrientation();
           }
         }

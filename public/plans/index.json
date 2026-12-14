@@ -1,9 +1,16 @@
 {
-  "defaultPlan": "v1-base-floor1",
+  "defaultPlan": "v5-option5",
   "plans": [
     {
+      "id": "v5-option5",
+      "label": "v5 — Option 5 (03.12.2026 · 2 Floors)",
+      "date": "2026-12-03",
+      "description": "Option 5 two-story plan: Ground Floor (~156 sqm, ±0.00) + Second Floor (~44 sqm, +3.50, Office, Clinic, roof terraces, voids, and West & North pergolas).",
+      "path": "./plans/v5-option5"
+    },
+    {
       "id": "v1-base-floor1",
-      "label": "v1 — Base First Floor (17.11.2026)",
+      "label": "v4 — Option 4 (17.11.2026 · 1 Floor)",
       "date": "2026-11-17",
       "description": "Original 1:100 CAD first floor plan (162 sqm, 3.0m ceiling, walls, openings, interior & exterior stairs).",
       "path": "./plans/v1-base-floor1"

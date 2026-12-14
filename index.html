@@ -108,6 +108,18 @@
       <!-- Architecture Visibility -->
       <section class="panel-section">
         <div class="section-label">Structure</div>
+        <div class="floor-focus-box hidden" id="floor-focus-section">
+          <div class="slider-meta">
+            <span>Floor Focus</span>
+            <span class="value-readout" id="floor-focus-readout">All (2F)</span>
+          </div>
+          <div class="segmented-control four">
+            <button class="seg-btn active" id="btn-floor-all" title="Full 2-Story House (3)">All</button>
+            <button class="seg-btn" id="btn-floor-1" title="Ground Floor Cutaway (1)">F1</button>
+            <button class="seg-btn" id="btn-floor-2" title="Second Floor Focus (2)">F2</button>
+            <button class="seg-btn" id="btn-floor-split" title="Exploded Split Axonometric (4)">Split</button>
+          </div>
+        </div>
         <div class="toggle-list">
           <label class="toggle-row">
             <span>3D Furniture</span>
@@ -115,7 +127,7 @@
             <span class="switch"></span>
           </label>
           <label class="toggle-row">
-            <span>Ceiling Slab (3.0m)</span>
+            <span id="label-ceiling-toggle">Ceiling / Roof Slab</span>
             <input type="checkbox" id="chk-ceiling" />
             <span class="switch"></span>
           </label>
@@ -232,7 +244,13 @@
     <!-- Bottom-Left Interactive BEV Minimap -->
     <div class="minimap-card" id="minimap-card">
       <div class="minimap-header">
-        <span class="minimap-title">BEV Minimap</span>
+        <div class="minimap-title-group">
+          <span class="minimap-title">BEV Minimap</span>
+          <div class="minimap-floor-pill hidden" id="minimap-floor-toggle" role="group" aria-label="Minimap Floor">
+            <button class="minimap-floor-btn active" id="btn-mm-f1">F1</button>
+            <button class="minimap-floor-btn" id="btn-mm-f2">F2</button>
+          </div>
+        </div>
         <div class="minimap-actions">
           <span class="minimap-coords" id="minimap-coords">0.0, 0.0m</span>
           <button class="minimap-icon-btn" id="btn-minimap-size" title="Resize Minimap">⤢</button>

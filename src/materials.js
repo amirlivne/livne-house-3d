@@ -402,6 +402,52 @@ export class MaterialLibrary {
         roughness: 0.88,
         metalness: 0.01,
       }),
+      wall_parapet: new THREE.MeshStandardMaterial({
+        map: extPlaster.map,
+        bumpMap: extPlaster.bumpMap,
+        bumpScale: 0.012,
+        roughness: 0.85,
+        metalness: 0.02,
+      }),
+      parapet_cap: new THREE.MeshStandardMaterial({
+        color: 0xe6e1d8,
+        roughness: 0.52,
+        metalness: 0.04,
+      }),
+      railing_glass: new THREE.MeshPhysicalMaterial({
+        color: 0xdcf1fa,
+        roughness: 0.05,
+        metalness: 0.05,
+        reflectivity: 0.92,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+        envMapIntensity: 1.5,
+        side: THREE.DoubleSide,
+      }),
+      pergola_wood: new THREE.MeshStandardMaterial({
+        map: frameWood.map,
+        bumpMap: frameWood.bumpMap,
+        bumpScale: 0.01,
+        roughness: 0.5,
+        metalness: 0.02,
+      }),
+      roof_membrane: new THREE.MeshStandardMaterial({
+        map: mamadPlaster.map,
+        bumpMap: mamadPlaster.bumpMap,
+        bumpScale: 0.018,
+        color: 0xdcdad3,
+        roughness: 0.92,
+        metalness: 0.01,
+      }),
+      terrace_tile: new THREE.MeshStandardMaterial({
+        map: patioStone.map,
+        bumpMap: patioStone.bumpMap,
+        bumpScale: 0.01,
+        color: 0xe3dacb,
+        roughness: 0.68,
+        metalness: 0.02,
+      }),
       frame_aluminum: new THREE.MeshStandardMaterial({
         map: frameWood.map,
         bumpMap: frameWood.bumpMap,
@@ -602,6 +648,18 @@ export class MaterialLibrary {
       wall_column: new THREE.MeshBasicMaterial({ color: 0xe8ecf0 }),
       wall_low: new THREE.MeshBasicMaterial({ color: 0xfafafa }),
       wall_shaft: new THREE.MeshBasicMaterial({ color: 0xeef0f3 }),
+      wall_parapet: new THREE.MeshBasicMaterial({ color: 0xf8f9fa }),
+      parapet_cap: new THREE.MeshBasicMaterial({ color: 0xe9ecef }),
+      railing_glass: new THREE.MeshBasicMaterial({
+        color: 0xc2def0,
+        transparent: true,
+        opacity: 0.36,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+      pergola_wood: new THREE.MeshBasicMaterial({ color: 0xebe6dd }),
+      roof_membrane: new THREE.MeshBasicMaterial({ color: 0xe6e8eb }),
+      terrace_tile: new THREE.MeshBasicMaterial({ color: 0xedeae3 }),
       frame_aluminum: new THREE.MeshBasicMaterial({ color: 0x3b424c }),
       sill_stone: new THREE.MeshBasicMaterial({ color: 0xe8eaed }),
       glass: new THREE.MeshBasicMaterial({
@@ -677,6 +735,8 @@ export class MaterialLibrary {
       case 'column': return 'wall_column';
       case 'low_wall': return 'wall_low';
       case 'shaft': return 'wall_shaft';
+      case 'parapet': return 'wall_parapet';
+      case 'railing': return 'frame_aluminum';
       case 'interior':
       default:
         return 'wall_interior';
@@ -688,6 +748,10 @@ export class MaterialLibrary {
       case 'wood': return 'floor_wood';
       case 'bath_tile': return 'floor_bath_tile';
       case 'stone_patio': return 'floor_stone_patio';
+      case 'terrace':
+      case 'balcony': return 'terrace_tile';
+      case 'roof_inaccessible':
+      case 'roof_membrane': return 'roof_membrane';
       case 'concrete': return 'floor_concrete';
       case 'grass': return 'floor_grass';
       case 'porcelain_tile':

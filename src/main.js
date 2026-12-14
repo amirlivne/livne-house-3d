@@ -26,6 +26,25 @@ function getTodayIsoDate() {
   return formatIsoDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
 
+function pointInPolygonXZ(x, z, poly) {
+  if (!Array.isArray(poly) || poly.length < 3) return false;
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0], zi = poly[i][1];
+    const xj = poly[j][0], zj = poly[j][1];
+    const intersect = zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-12) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+const PLAN_ALIASES = {
+  v4: 'v1-base-floor1',
+  option4: 'v1-base-floor1',
+  v5: 'v5-option5',
+  option5: 'v5-option5',
+};
+
 class LivneHouseApp {
   constructor() {
     this.canvas = document.getElementById('scene-canvas');
@@ -37,6 +56,9 @@ class LivneHouseApp {
       currentPlanId: null,
       currentPlanLabel: 'First Floor',
       currentPlanBasePath: './plans',
+      floorCount: 1,
+      floorView: 'all',
+      minimapFloor: 1,
       viewMode: 'perspective',
       renderMode: 'realistic',
       navMode: 'orbit',
@@ -142,7 +164,7 @@ class LivneHouseApp {
         this.state.fpSpeed = speed;
         this.hud?.showToast(`Move speed: ${speed.toFixed(1)} m/s`, 1100);
       },
-      getGroundHeight: (x, z) => this._sampleGroundHeight(x, z),
+      getGroundHeight: (x, z, footY) => this._sampleWalkSurfaceHeight(x, z, footY),
     });
 
     this.worldManager = new WorldManager(this.scene, this.renderer, this.cameraCtrl.perspCamera);
@@ -170,8 +192,8 @@ class LivneHouseApp {
       document.getElementById('minimap-canvas'),
       document.getElementById('minimap-coords'),
       {
-        onSelectWorldPoint: (wx, wz) => {
-          this.cameraCtrl.focusWorldPoint(wx, wz);
+        onSelectWorldPoint: (wx, wz, floorElev) => {
+          this.cameraCtrl.focusWorldPoint(wx, wz, floorElev);
           this.hud.setActivePreset(null);
         },
       }
@@ -302,6 +324,11 @@ class LivneHouseApp {
       this.setFurnitureVisible(furn === '1');
     }
 
+    const floorParam = p.get('floor');
+    if (floorParam && ['all', '1', '2', 'split'].includes(floorParam.trim().toLowerCase())) {
+      this.setFloorView(floorParam.trim().toLowerCase(), { immediate: true });
+    }
+
     const style = p.get('style');
     if (style === 'realistic' || style === 'sketch') {
       this.setRenderMode(style);
@@ -397,7 +424,8 @@ class LivneHouseApp {
   async _bootstrap() {
     this.registry = await this._fetchPlanRegistry();
 
-    const requestedPlanId = this.params.get('plan');
+    const requestedRaw = this.params.get('plan');
+    const requestedPlanId = this._resolvePlanAlias(requestedRaw);
     const targetPlanId = requestedPlanId || this.registry.defaultPlan || this.registry.plans[0]?.id;
 
     await this.loadPlan(targetPlanId, { preserveCamera: false, updateUrl: false });
@@ -420,12 +448,19 @@ class LivneHouseApp {
     return this.loadPlan(id, { preserveCamera: false, updateUrl: false });
   }
 
+  _resolvePlanAlias(planId) {
+    if (!planId || typeof planId !== 'string') return planId;
+    const key = planId.trim().toLowerCase();
+    return PLAN_ALIASES[key] || planId.trim();
+  }
+
   async loadPlan(planId, { preserveCamera = true, updateUrl = true } = {}) {
+    const resolvedId = this._resolvePlanAlias(planId);
     const prevPos = this.cameraCtrl.perspCamera.position.clone();
     const prevTarget = this.cameraCtrl.orbit.target.clone();
     const prevViewMode = this.state.viewMode;
 
-    const bookmark = this.bookmarks.find((b) => b.id === planId);
+    const bookmark = this.bookmarks.find((b) => b.id === resolvedId);
     if (bookmark) {
       await this._applyLoadedPlan(bookmark.planData, {
         id: bookmark.id,
@@ -440,7 +475,7 @@ class LivneHouseApp {
       return this.getState();
     }
 
-    const custom = this.customPlans.find((c) => c.id === planId);
+    const custom = this.customPlans.find((c) => c.id === resolvedId);
     if (custom) {
       await this._applyLoadedPlan(custom.planData, {
         id: custom.id,
@@ -455,7 +490,7 @@ class LivneHouseApp {
       return this.getState();
     }
 
-    let entry = this.registry.plans.find((p) => p.id === planId);
+    let entry = this.registry.plans.find((p) => p.id === resolvedId);
     if (!entry && this.registry.plans.length > 0) {
       entry = this.registry.plans.find((p) => p.id === this.registry.defaultPlan) || this.registry.plans[0];
     }
@@ -603,6 +638,9 @@ class LivneHouseApp {
     url.searchParams.set('ceil', this.state.ceilingVisible ? '1' : '0');
     url.searchParams.set('doors', this.state.doorsOpen ? '1' : '0');
     url.searchParams.set('furn', this.state.furnitureVisible ? '1' : '0');
+    if (this.state.floorCount >= 2 || this.state.floorView !== 'all') {
+      url.searchParams.set('floor', this.state.floorView);
+    }
     url.searchParams.set('world', this.state.worldMode);
     url.searchParams.set('parcel', this.state.parcelVisible ? '1' : '0');
     url.searchParams.set('fence', this.state.fenceVisible ? '1' : '0');
@@ -639,7 +677,16 @@ class LivneHouseApp {
 
     this.lighting.configureForPlan(data);
     this.houseBuilder.build(data);
-    this.furnitureBuilder.attachTo(this.houseBuilder.groups.furniture);
+    this.state.floorCount = this.houseBuilder.floorCount;
+    if (this.state.floorCount < 2) {
+      this.state.floorView = 'all';
+      this.state.minimapFloor = 1;
+    }
+
+    this.furnitureBuilder.attachFloorGroups(
+      this.houseBuilder.groups.furniture,
+      this.houseBuilder.groups.furnitureFloor2
+    );
     this.furnitureBuilder.build(data);
     this.furnitureBuilder.setVisible(this.state.furnitureVisible);
 
@@ -651,6 +698,7 @@ class LivneHouseApp {
     }
 
     this.minimap.setPlanData(data, basePath);
+    this.minimap.setActiveFloor(this.state.minimapFloor);
     this.minimap.setSolarInfo(this.lighting.getSolarInfo());
 
     const presets =
@@ -663,8 +711,9 @@ class LivneHouseApp {
 
     const ceilH = (data?.meta?.ceilingHeight ?? 3.0).toFixed(1);
     const siteLabel = data?.meta?.site?.locationLabel || 'Gush 19959 · Helka 297 · Lot 4';
+    const floorTag = this.state.floorCount >= 2 ? `${this.state.floorCount} Floors` : `${ceilH}m`;
     const subtitle = fromServer
-      ? `${siteLabel} · ${ceilH}m`
+      ? `${siteLabel} · ${floorTag}`
       : `First Floor · ${ceilH}m Ceiling (Mock Preview)`;
     this.hud.setPlanSubtitle(subtitle);
 
@@ -684,6 +733,7 @@ class LivneHouseApp {
     }
 
     this.setOpacity(this.state.opacity);
+    this.houseBuilder.setFloorView(this.state.floorView, { immediate: true });
     this.houseBuilder.applyRenderMode(this.state.renderMode);
     this.furnitureBuilder.applyRenderMode(this.state.renderMode);
     this.setPlanUnderlay(this.state.planUnderlay);
@@ -736,6 +786,47 @@ class LivneHouseApp {
     this.state.furnitureVisible = Boolean(visible);
     this.furnitureBuilder.setVisible(this.state.furnitureVisible);
     this.hud.syncState(this.state);
+    this.renderOnce();
+  }
+
+  setFloorView(mode, { immediate = true } = {}) {
+    const allowed = ['all', '1', '2', 'split'];
+    const key = String(mode ?? 'all').toLowerCase();
+    const normalized = this.state.floorCount >= 2 && allowed.includes(key) ? key : 'all';
+    this.state.floorView = normalized;
+    this.houseBuilder.setFloorView(normalized, { immediate });
+
+    if (this.state.floorCount >= 2) {
+      if (normalized === '2') {
+        this.state.minimapFloor = 2;
+        this.minimap.setActiveFloor(2);
+        if (this.state.navMode === 'walk' && this.state.fpSubmode === 'walk') {
+          this.cameraCtrl.setWalkFloorElevation(this.houseBuilder.floorElevations[2] ?? 3.5);
+        }
+      } else if (normalized === '1') {
+        this.state.minimapFloor = 1;
+        this.minimap.setActiveFloor(1);
+        if (this.state.navMode === 'walk' && this.state.fpSubmode === 'walk') {
+          this.cameraCtrl.setWalkFloorElevation(0);
+        }
+      }
+    }
+
+    this.hud.syncState(this.state);
+    this.renderOnce();
+  }
+
+  setMinimapFloor(floorNum) {
+    const fl = Number(floorNum) === 2 && this.state.floorCount >= 2 ? 2 : 1;
+    this.state.minimapFloor = fl;
+    this.minimap.setActiveFloor(fl);
+    this.hud.syncState(this.state);
+    this.renderOnce();
+  }
+
+  setCriticFloor(floorNum) {
+    const fl = Number(floorNum) === 2 && this.state.floorCount >= 2 ? 2 : 1;
+    this.houseBuilder.setCriticFloor(fl);
     this.renderOnce();
   }
 
@@ -855,6 +946,61 @@ class LivneHouseApp {
 
   getSolarInfo() {
     return this.lighting.getSolarInfo();
+  }
+
+  /**
+   * Walkable surface elevation sampler for First Person Walk mode:
+   *  - Smoothly steps up/down 20-step interior & exterior staircases when within reachable step height
+   *  - Supports walking across accessible Floor 2 rooms, balcony, and roof terrace (respecting void cutouts!)
+   *  - Falls back to Ground Floor / DEM terrain outside.
+   */
+  _sampleWalkSurfaceHeight(x, z, currentFootY = 0) {
+    const footY = Number.isFinite(currentFootY) ? currentFootY : 0;
+
+    // 1. Check reachable stair steps (interior & exterior staircases)
+    const stairs = this.planData?.stairs || [];
+    let bestStepElev = null;
+    for (const stair of stairs) {
+      const steps = stair.steps || [];
+      for (const step of steps) {
+        if (!Array.isArray(step.polygon) || step.polygon.length < 3) continue;
+        const elev = Number(step.elevation ?? 0);
+        // Prevent teleporting through cantilevered upper flights when walking underneath
+        if (elev - footY > 0.95 || footY - elev > 1.25) continue;
+        if (pointInPolygonXZ(x, z, step.polygon)) {
+          if (bestStepElev === null || elev > bestStepElev) {
+            bestStepElev = elev;
+          }
+        }
+      }
+    }
+    if (bestStepElev !== null) {
+      return bestStepElev;
+    }
+
+    // 2. Check accessible Floor 2 slabs when user is at Floor 2 height (or stepping off top stairs)
+    if (this.state.floorCount >= 2 && this.state.floorView !== '1' && footY >= 2.55) {
+      const upperSlabs = this.planData?.floorSlab?.upperSlabs || [];
+      for (const slab of upperSlabs) {
+        if (slab.kind === 'roof_inaccessible') continue;
+        if (!pointInPolygonXZ(x, z, slab.polygon)) continue;
+        let inHole = false;
+        if (Array.isArray(slab.holes)) {
+          for (const hole of slab.holes) {
+            if (pointInPolygonXZ(x, z, hole)) {
+              inHole = true;
+              break;
+            }
+          }
+        }
+        if (!inHole) {
+          return Number(slab.elevation ?? this.houseBuilder.floorElevations[2] ?? 3.5);
+        }
+      }
+    }
+
+    // 3. Default Floor 1 / terrain elevation
+    return this._sampleGroundHeight(x, z);
   }
 
   _sampleGroundHeight(x, z) {
@@ -990,8 +1136,19 @@ class LivneHouseApp {
     this.hud.setActivePreset(preset.id);
 
     if (!this.state.ceilingManualOverride) {
-      const ceilingH = this.planData?.meta?.ceilingHeight ?? 3.0;
-      const isInterior = Array.isArray(preset.pos) && preset.pos[1] < ceilingH - 0.1;
+      const topRoofH =
+        this.state.floorCount >= 2
+          ? (this.houseBuilder.floorElevations[2] ?? 3.5) + (this.houseBuilder.floorHeights[2] ?? 3.0)
+          : (this.planData?.meta?.ceilingHeight ?? 3.0);
+      const isExteriorId = ['overview', 'bev', 'patio', 'courtyard', 'terrace'].some((k) =>
+        String(preset.id || '').toLowerCase().includes(k)
+      );
+      const isInterior =
+        !isExteriorId &&
+        Array.isArray(preset.pos) &&
+        preset.pos[1] < topRoofH - 0.15 &&
+        Math.abs(preset.pos[0]) < 11.5 &&
+        Math.abs(preset.pos[2]) < 9.5;
       this.state.ceilingVisible = isInterior;
       this.houseBuilder.setCeilingVisible(isInterior);
     }
@@ -1071,6 +1228,22 @@ class LivneHouseApp {
     this._lastFrameTime = now;
 
     this.cameraCtrl.update(dt);
+    this.houseBuilder.update(dt);
+
+    // Auto-sync BEV minimap floor when walking/flying across Floor 1 <-> Floor 2
+    if (this.state.floorCount >= 2 && this.state.navMode === 'walk') {
+      const camY = this.cameraCtrl.perspCamera.position.y;
+      if (camY > 3.1 && this.state.minimapFloor !== 2) {
+        this.state.minimapFloor = 2;
+        this.minimap.setActiveFloor(2);
+        this.hud.syncState(this.state);
+      } else if (camY < 2.6 && this.state.minimapFloor !== 1 && this.state.floorView !== '2') {
+        this.state.minimapFloor = 1;
+        this.minimap.setActiveFloor(1);
+        this.hud.syncState(this.state);
+      }
+    }
+
     this.renderOnce();
   }
 
@@ -1087,6 +1260,9 @@ class LivneHouseApp {
       setRenderMode: (mode) => this.setRenderMode(mode),
       setOpacity: (val) => this.setOpacity(val),
       setPlanUnderlay: (mode) => this.setPlanUnderlay(mode),
+      setFloorView: (mode) => this.setFloorView(mode, { immediate: true }),
+      setMinimapFloor: (fl) => this.setMinimapFloor(fl),
+      setCriticFloor: (fl) => this.setCriticFloor(fl),
       setFurnitureVisible: (val) => this.setFurnitureVisible(val),
       setCeilingVisible: (val) => this.setCeilingVisible(val),
       setDoorsOpen: (val) => this.setDoorsOpen(val),

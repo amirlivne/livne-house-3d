@@ -1,9 +1,10 @@
 import { resolveSnapshotAssetCandidates } from './planAssets.js';
 
 /**
- * Interactive 2D Bird's-Eye-View (BEV) Minimap HUD.
- * Renders the calibrated floor plan image + crisp vector wall overlay,
- * live camera viewpoint dot + directional FOV cone, and click-to-focus navigation.
+ * Interactive Floor-Aware 2D Bird's-Eye-View (BEV) Minimap HUD.
+ * Renders the calibrated floor plan image (F1 or F2) + crisp vector wall overlay,
+ * live camera viewpoint dot + directional FOV cone, True-North compass, live sun marker,
+ * and floor-aware click-to-focus navigation.
  */
 export class BEVMinimap {
   constructor(canvas, coordsEl, { onSelectWorldPoint } = {}) {
@@ -14,8 +15,12 @@ export class BEVMinimap {
 
     this.planData = null;
     this.worldBounds = { minX: -10, maxX: 10, minZ: -7.5, maxZ: 7.5 };
-    this.bgImage = null;
-    this.bgLoaded = false;
+    this.floorCount = 1;
+    this.activeFloor = 1;
+    this.floorElevations = { 1: 0.0, 2: 3.5 };
+
+    this.bgImages = { 1: null, 2: null };
+    this.bgLoaded = { 1: false, 2: false };
 
     // Fitted draw rect inside CSS pixels
     this._drawRect = { x: 0, y: 0, w: 200, h: 150 };
@@ -33,6 +38,19 @@ export class BEVMinimap {
     }
   }
 
+  setActiveFloor(floorNum) {
+    const fl = Number(floorNum) === 2 && this.floorCount >= 2 ? 2 : 1;
+    if (this.activeFloor === fl) return;
+    this.activeFloor = fl;
+    if (this._lastPose) {
+      this.render(this._lastPose, this._solarInfo);
+    }
+  }
+
+  getActiveFloor() {
+    return this.activeFloor;
+  }
+
   setPlanData(planData, planBasePath = './plans') {
     this.planData = planData;
     const wb = planData?.meta?.planImage?.worldBounds;
@@ -44,16 +62,36 @@ export class BEVMinimap {
         maxZ: Number(wb.maxZ),
       };
     }
-    this._loadBackgroundImage(
-      planData?.meta?.planImage?.coloredUrl || planData?.meta?.planImage?.cadUrl,
-      planBasePath
-    );
+
+    const floors = Array.isArray(planData?.meta?.floors) ? planData.meta.floors : [];
+    this.floorCount = floors.length >= 2 ? floors.length : 1;
+    this.floorElevations = { 1: 0.0, 2: 3.5 };
+    if (this.floorCount < 2) {
+      this.activeFloor = 1;
+    }
+
+    let f1Url = planData?.meta?.planImage?.coloredUrl || planData?.meta?.planImage?.cadUrl;
+    let f2Url = null;
+    for (const fm of floors) {
+      const lvl = Number(fm.level ?? (fm.id === 'floor2' ? 2 : 1));
+      if (Number.isFinite(fm.elevation)) this.floorElevations[lvl] = Number(fm.elevation);
+      if (lvl === 1) f1Url = fm.coloredUrl || fm.cadUrl || f1Url;
+      if (lvl === 2) f2Url = fm.coloredUrl || fm.cadUrl || null;
+    }
+
+    this._loadBackgroundImage(1, f1Url, planBasePath);
+    if (f2Url) {
+      this._loadBackgroundImage(2, f2Url, planBasePath);
+    } else {
+      this.bgImages[2] = null;
+      this.bgLoaded[2] = false;
+    }
     this.resize();
   }
 
-  _loadBackgroundImage(url, planBasePath = './plans') {
-    this.bgLoaded = false;
-    this.bgImage = null;
+  _loadBackgroundImage(level, url, planBasePath = './plans') {
+    this.bgLoaded[level] = false;
+    this.bgImages[level] = null;
     const candidates = resolveSnapshotAssetCandidates(planBasePath, url);
     if (candidates.length === 0) return;
 
@@ -63,8 +101,8 @@ export class BEVMinimap {
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => {
-        this.bgImage = img;
-        this.bgLoaded = true;
+        this.bgImages[level] = img;
+        this.bgLoaded[level] = true;
         if (this._lastPose) this.render(this._lastPose);
       };
       img.onerror = () => tryIndex(idx + 1);
@@ -88,7 +126,6 @@ export class BEVMinimap {
     this._cssW = cssW;
     this._cssH = cssH;
 
-    // Fit plan aspect cleanly inside canvas with subtle padding
     const wb = this.worldBounds;
     const planW = Math.max(0.5, wb.maxX - wb.minX);
     const planH = Math.max(0.5, wb.maxZ - wb.minZ);
@@ -141,20 +178,21 @@ export class BEVMinimap {
     const w = this._cssW || 232;
     const h = this._cssH || 174;
     const r = this._drawRect;
+    const fl = this.activeFloor;
 
     // 1. Clean paper background
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#f4f4f1';
     ctx.fillRect(0, 0, w, h);
 
-    // 2. Calibrated 2D floor plan underlay image
-    if (this.bgLoaded && this.bgImage) {
+    // 2. Calibrated 2D floor plan underlay image for active floor
+    const activeImg = this.bgLoaded[fl] ? this.bgImages[fl] : this.bgLoaded[1] ? this.bgImages[1] : null;
+    if (activeImg) {
       ctx.save();
       ctx.globalAlpha = 0.88;
-      ctx.drawImage(this.bgImage, r.x, r.y, r.w, r.h);
+      ctx.drawImage(activeImg, r.x, r.y, r.w, r.h);
       ctx.restore();
     } else if (this.planData?.floorSlab?.indoorPolygons) {
-      // Clean vector indoor slab fallback while PNG loads
       ctx.fillStyle = '#e7e5df';
       for (const poly of this.planData.floorSlab.indoorPolygons) {
         if (poly.length < 3) continue;
@@ -169,10 +207,13 @@ export class BEVMinimap {
       }
     }
 
-    // 3. Crisp vector wall outlines from house-plan.json
+    // 3. Crisp vector wall outlines filtered to active floor
     const walls = this.planData?.walls || [];
     ctx.save();
     for (const wall of walls) {
+      const wFloor = wall.floor === 2 || wall.floor === '2' || (Number(wall.baseY) >= 2.5 && this.floorCount >= 2) ? 2 : 1;
+      if (wFloor !== fl) continue;
+
       if (Array.isArray(wall.polygon) && wall.polygon.length >= 3) {
         ctx.fillStyle = wall.type === 'mamad' ? 'rgba(30, 41, 59, 0.85)' : 'rgba(35, 42, 52, 0.72)';
         ctx.beginPath();
@@ -186,7 +227,12 @@ export class BEVMinimap {
       } else if (Array.isArray(wall.start) && Array.isArray(wall.end)) {
         const p1 = this.worldToCanvas(wall.start[0], wall.start[1]);
         const p2 = this.worldToCanvas(wall.end[0], wall.end[1]);
-        ctx.strokeStyle = wall.type === 'mamad' ? 'rgba(15, 23, 42, 0.9)' : 'rgba(30, 38, 48, 0.78)';
+        ctx.strokeStyle =
+          wall.type === 'railing'
+            ? 'rgba(14, 165, 233, 0.85)'
+            : wall.type === 'mamad'
+              ? 'rgba(15, 23, 42, 0.9)'
+              : 'rgba(30, 38, 48, 0.78)';
         ctx.lineWidth = Math.max(1.2, (wall.thickness || 0.15) * r.scale);
         ctx.lineCap = 'butt';
         ctx.beginPath();
@@ -199,12 +245,11 @@ export class BEVMinimap {
 
     if (!pose) return;
 
-    // Update coordinate readout
     if (this.coordsEl) {
       this.coordsEl.textContent = `${pose.x.toFixed(1)}, ${pose.z.toFixed(1)}m`;
     }
 
-    // 4. Orbit target indicator (subtle ring when in Orbit mode)
+    // 4. Orbit target indicator
     if (!pose.isOrtho && pose.navMode === 'orbit') {
       const tp = this.worldToCanvas(pose.targetX, pose.targetZ);
       ctx.save();
@@ -216,7 +261,7 @@ export class BEVMinimap {
       ctx.restore();
     }
 
-    // 5. Camera Viewpoint Dot + Directional FOV Cone (clamped softly near canvas border if far outside)
+    // 5. Camera Viewpoint Dot + Directional FOV Cone
     const camPtRaw = this.worldToCanvas(pose.x, pose.z);
     const margin = 9;
     const cx = Math.min(w - margin, Math.max(margin, camPtRaw.px));
@@ -241,7 +286,6 @@ export class BEVMinimap {
       ctx.closePath();
       ctx.fill();
 
-      // Subtle cone edge rays
       ctx.strokeStyle = 'rgba(37, 99, 235, 0.55)';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -251,7 +295,6 @@ export class BEVMinimap {
       ctx.lineTo(cx + Math.cos(heading + halfFov) * coneLen * 0.72, cy + Math.sin(heading + halfFov) * coneLen * 0.72);
       ctx.stroke();
 
-      // Center heading tick
       ctx.strokeStyle = '#1d4ed8';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
@@ -261,7 +304,6 @@ export class BEVMinimap {
       ctx.restore();
     }
 
-    // Viewpoint Dot
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
@@ -277,7 +319,7 @@ export class BEVMinimap {
     ctx.fill();
     ctx.restore();
 
-    // 6. Live Sun Direction Indicator along minimap perimeter (when above horizon)
+    // 6. Live Sun Direction Indicator along minimap perimeter
     const solar = this._solarInfo;
     if (solar && solar.isDaylight && Number.isFinite(solar.worldBearingDeg)) {
       const bRad = (solar.worldBearingDeg * Math.PI) / 180;
@@ -294,7 +336,6 @@ export class BEVMinimap {
       const sunY = centerY + syDir * tEdge;
 
       ctx.save();
-      // Subtle dashed sunbeam pointing from sun toward house center
       ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
       ctx.lineWidth = 1.4;
       ctx.setLineDash([3, 3]);
@@ -304,7 +345,6 @@ export class BEVMinimap {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Warm sun glow halo
       const glow = ctx.createRadialGradient(sunX, sunY, 1, sunX, sunY, 10);
       glow.addColorStop(0, 'rgba(251, 191, 36, 0.95)');
       glow.addColorStop(0.55, 'rgba(245, 158, 11, 0.45)');
@@ -314,7 +354,6 @@ export class BEVMinimap {
       ctx.arc(sunX, sunY, 10, 0, Math.PI * 2);
       ctx.fill();
 
-      // Crisp sun core dot
       ctx.beginPath();
       ctx.arc(sunX, sunY, 4.2, 0, Math.PI * 2);
       ctx.fillStyle = '#fbbf24';
@@ -338,7 +377,6 @@ export class BEVMinimap {
     ctx.save();
     ctx.translate(compassX, compassY);
 
-    // Subtle circular compass backing
     ctx.beginPath();
     ctx.arc(0, 0, 12.5, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
@@ -347,10 +385,8 @@ export class BEVMinimap {
     ctx.strokeStyle = 'rgba(15, 23, 42, 0.28)';
     ctx.stroke();
 
-    // Rotated North/South needle
     ctx.save();
     ctx.rotate(northRad);
-    // North red pointer
     ctx.beginPath();
     ctx.moveTo(0, -9.5);
     ctx.lineTo(2.6, 0);
@@ -358,7 +394,6 @@ export class BEVMinimap {
     ctx.closePath();
     ctx.fillStyle = '#dc2626';
     ctx.fill();
-    // South muted pointer
     ctx.beginPath();
     ctx.moveTo(0, 8.5);
     ctx.lineTo(2.2, 0);
@@ -368,7 +403,6 @@ export class BEVMinimap {
     ctx.fill();
     ctx.restore();
 
-    // Crisp N label positioned cleanly outside the North tip
     ctx.fillStyle = '#b91c1c';
     ctx.font = '800 8px -apple-system, BlinkMacSystemFont, sans-serif';
     ctx.textAlign = 'center';
@@ -383,7 +417,8 @@ export class BEVMinimap {
       const px = e.clientX - rect.left;
       const py = e.clientY - rect.top;
       const { wx, wz } = this.canvasToWorld(px, py);
-      this.onSelectWorldPoint(wx, wz);
+      const floorElev = this.floorElevations[this.activeFloor] ?? 0;
+      this.onSelectWorldPoint(wx, wz, floorElev);
     };
 
     this.canvas.addEventListener('click', handlePointer);

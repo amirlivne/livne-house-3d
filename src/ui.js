@@ -49,6 +49,14 @@ export class HudController {
       btnPlanColored: document.getElementById('btn-plan-colored'),
       btnPlanNone: document.getElementById('btn-plan-none'),
 
+      floorFocusSection: document.getElementById('floor-focus-section'),
+      floorFocusReadout: document.getElementById('floor-focus-readout'),
+      btnFloorAll: document.getElementById('btn-floor-all'),
+      btnFloor1: document.getElementById('btn-floor-1'),
+      btnFloor2: document.getElementById('btn-floor-2'),
+      btnFloorSplit: document.getElementById('btn-floor-split'),
+      labelCeilingToggle: document.getElementById('label-ceiling-toggle'),
+
       chkFurniture: document.getElementById('chk-furniture'),
       chkCeiling: document.getElementById('chk-ceiling'),
       chkDoorsOpen: document.getElementById('chk-doors-open'),
@@ -90,6 +98,9 @@ export class HudController {
 
       minimapCard: document.getElementById('minimap-card'),
       minimapBody: document.getElementById('minimap-body'),
+      minimapFloorToggle: document.getElementById('minimap-floor-toggle'),
+      btnMmF1: document.getElementById('btn-mm-f1'),
+      btnMmF2: document.getElementById('btn-mm-f2'),
       btnMinimapSize: document.getElementById('btn-minimap-size'),
       btnMinimapCollapse: document.getElementById('btn-minimap-collapse'),
     };
@@ -250,6 +261,31 @@ export class HudController {
     this.els.btnPlanCad.classList.toggle('active', state.planUnderlay === 'cad');
     this.els.btnPlanColored.classList.toggle('active', state.planUnderlay === 'colored');
     this.els.btnPlanNone.classList.toggle('active', state.planUnderlay === 'none');
+
+    // Multi-Floor Focus Controls (auto-hidden on 1-floor plans like v4)
+    const isMultiFloor = (state.floorCount || 1) >= 2;
+    this.els.floorFocusSection?.classList.toggle('hidden', !isMultiFloor);
+    this.els.minimapFloorToggle?.classList.toggle('hidden', !isMultiFloor);
+
+    if (isMultiFloor) {
+      const fv = state.floorView || 'all';
+      this.els.btnFloorAll?.classList.toggle('active', fv === 'all');
+      this.els.btnFloor1?.classList.toggle('active', fv === '1');
+      this.els.btnFloor2?.classList.toggle('active', fv === '2');
+      this.els.btnFloorSplit?.classList.toggle('active', fv === 'split');
+      if (this.els.floorFocusReadout) {
+        const labels = { all: 'All (2F)', '1': 'Floor 1', '2': 'Floor 2', split: 'Exploded' };
+        this.els.floorFocusReadout.textContent = labels[fv] || 'All (2F)';
+      }
+      const mmFl = state.minimapFloor === 2 ? 2 : 1;
+      this.els.btnMmF1?.classList.toggle('active', mmFl === 1);
+      this.els.btnMmF2?.classList.toggle('active', mmFl === 2);
+      if (this.els.labelCeilingToggle) {
+        this.els.labelCeilingToggle.textContent = 'Floor 2 Roof Slab';
+      }
+    } else if (this.els.labelCeilingToggle) {
+      this.els.labelCeilingToggle.textContent = 'Ceiling Slab (3.0m)';
+    }
 
     // Structure toggles
     if (this.els.chkFurniture) this.els.chkFurniture.checked = Boolean(state.furnitureVisible);
@@ -435,6 +471,15 @@ export class HudController {
     this.els.btnPlanColored.addEventListener('click', () => this.app.setPlanUnderlay('colored'));
     this.els.btnPlanNone.addEventListener('click', () => this.app.setPlanUnderlay('none'));
 
+    // Multi-Floor Focus controls
+    this.els.btnFloorAll?.addEventListener('click', () => this.app.setFloorView('all', { immediate: false }));
+    this.els.btnFloor1?.addEventListener('click', () => this.app.setFloorView('1', { immediate: false }));
+    this.els.btnFloor2?.addEventListener('click', () => this.app.setFloorView('2', { immediate: false }));
+    this.els.btnFloorSplit?.addEventListener('click', () => this.app.setFloorView('split', { immediate: false }));
+
+    this.els.btnMmF1?.addEventListener('click', () => this.app.setMinimapFloor(1));
+    this.els.btnMmF2?.addEventListener('click', () => this.app.setMinimapFloor(2));
+
     this.els.chkFurniture?.addEventListener('change', (e) => this.app.setFurnitureVisible(e.target.checked));
     this.els.chkCeiling.addEventListener('change', (e) => this.app.setCeilingVisible(e.target.checked));
     this.els.chkDoorsOpen.addEventListener('change', (e) => this.app.setDoorsOpen(e.target.checked));
@@ -561,9 +606,28 @@ export class HudController {
         this.showToast(nextSub === 'fly' ? 'First Person: Fly Mode (Gravity OFF)' : 'First Person: Walk Mode (Gravity ON)', 1600);
         return;
       }
-      if (e.code === 'Digit1') this.app.setNavigationMode('orbit');
-      if (e.code === 'Digit2') {
-        this.app.setNavigationMode(this.app.state.fpSubmode === 'fly' ? 'fp-fly' : 'fp-walk');
+      if (this.app.state.floorCount >= 2) {
+        if (e.code === 'Digit1') {
+          this.app.setFloorView('1', { immediate: false });
+          return;
+        }
+        if (e.code === 'Digit2') {
+          this.app.setFloorView('2', { immediate: false });
+          return;
+        }
+        if (e.code === 'Digit3') {
+          this.app.setFloorView('all', { immediate: false });
+          return;
+        }
+        if (e.code === 'Digit4') {
+          this.app.setFloorView('split', { immediate: false });
+          return;
+        }
+      } else {
+        if (e.code === 'Digit1') this.app.setNavigationMode('orbit');
+        if (e.code === 'Digit2') {
+          this.app.setNavigationMode(this.app.state.fpSubmode === 'fly' ? 'fp-fly' : 'fp-walk');
+        }
       }
       if (e.code === 'KeyH') this.els.controlPanel.classList.toggle('collapsed');
       if (e.code === 'KeyX') {

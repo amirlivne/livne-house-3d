@@ -1,16 +1,10 @@
 import * as THREE from 'three';
 import { resolveSnapshotAssetCandidates } from './planAssets.js';
 
-/**
- * Creates an ExtrudeGeometry from 2D world [x, z] polygon points extruded upward along +Y [0..height].
- * Exact mapping: Shape(x, -z) -> Extrude(depth=height along +Z) -> rotateX(-PI/2) => (x, y, z).
- */
-function createExtrudedPolygonGeometry(pointsXZ, height) {
-  if (!Array.isArray(pointsXZ) || pointsXZ.length < 3 || height <= 0.0005) {
-    return null;
-  }
+const SPLIT_OFFSET_Y = 3.8;
 
-  // Filter out consecutive duplicate points
+function cleanPolygonXZ(pointsXZ) {
+  if (!Array.isArray(pointsXZ) || pointsXZ.length < 3) return null;
   const clean = [];
   for (const pt of pointsXZ) {
     if (!Array.isArray(pt) || pt.length < 2) continue;
@@ -32,7 +26,6 @@ function createExtrudedPolygonGeometry(pointsXZ, height) {
   }
   if (clean.length < 3) return null;
 
-  // Verify non-zero signed area
   let area2 = 0;
   for (let i = 0; i < clean.length; i++) {
     const [x1, z1] = clean[i];
@@ -40,6 +33,18 @@ function createExtrudedPolygonGeometry(pointsXZ, height) {
     area2 += x1 * z2 - x2 * z1;
   }
   if (Math.abs(area2) < 1e-5) return null;
+  return clean;
+}
+
+/**
+ * Creates an ExtrudeGeometry from 2D world [x, z] polygon points (plus optional hole polygons)
+ * extruded upward along +Y [0..height].
+ * Exact mapping: Shape(x, -z) -> Extrude(depth=height along +Z) -> rotateX(-PI/2) => (x, y, z).
+ */
+function createExtrudedPolygonGeometry(pointsXZ, height, holesXZ = null) {
+  if (height <= 0.0005) return null;
+  const clean = cleanPolygonXZ(pointsXZ);
+  if (!clean) return null;
 
   const shape = new THREE.Shape();
   shape.moveTo(clean[0][0], -clean[0][1]);
@@ -47,6 +52,20 @@ function createExtrudedPolygonGeometry(pointsXZ, height) {
     shape.lineTo(clean[i][0], -clean[i][1]);
   }
   shape.closePath();
+
+  if (Array.isArray(holesXZ)) {
+    for (const rawHole of holesXZ) {
+      const holeClean = cleanPolygonXZ(rawHole);
+      if (!holeClean) continue;
+      const holePath = new THREE.Path();
+      holePath.moveTo(holeClean[0][0], -holeClean[0][1]);
+      for (let i = 1; i < holeClean.length; i++) {
+        holePath.lineTo(holeClean[i][0], -holeClean[i][1]);
+      }
+      holePath.closePath();
+      shape.holes.push(holePath);
+    }
+  }
 
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: height,
@@ -59,22 +78,11 @@ function createExtrudedPolygonGeometry(pointsXZ, height) {
 }
 
 /**
- * Helper to create a flat polygon mesh on the XZ plane at y=0 (facing +Y).
+ * Helper to create a flat polygon mesh on the XZ plane at y=0 (facing +Y), supporting optional holes.
  */
-function createFlatPolygonGeometry(pointsXZ) {
-  if (!Array.isArray(pointsXZ) || pointsXZ.length < 3) return null;
-  const clean = [];
-  for (const pt of pointsXZ) {
-    if (!Array.isArray(pt) || pt.length < 2) continue;
-    const x = Number(pt[0]);
-    const z = Number(pt[1]);
-    if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
-    if (clean.length > 0 && Math.hypot(x - clean[clean.length - 1][0], z - clean[clean.length - 1][1]) < 1e-4) {
-      continue;
-    }
-    clean.push([x, z]);
-  }
-  if (clean.length < 3) return null;
+function createFlatPolygonGeometry(pointsXZ, holesXZ = null) {
+  const clean = cleanPolygonXZ(pointsXZ);
+  if (!clean) return null;
 
   const shape = new THREE.Shape();
   shape.moveTo(clean[0][0], -clean[0][1]);
@@ -83,15 +91,71 @@ function createFlatPolygonGeometry(pointsXZ) {
   }
   shape.closePath();
 
+  if (Array.isArray(holesXZ)) {
+    for (const rawHole of holesXZ) {
+      const holeClean = cleanPolygonXZ(rawHole);
+      if (!holeClean) continue;
+      const holePath = new THREE.Path();
+      holePath.moveTo(holeClean[0][0], -holeClean[0][1]);
+      for (let i = 1; i < holeClean.length; i++) {
+        holePath.lineTo(holeClean[i][0], -holeClean[i][1]);
+      }
+      holePath.closePath();
+      shape.holes.push(holePath);
+    }
+  }
+
   const geo = new THREE.ShapeGeometry(shape);
   geo.rotateX(-Math.PI / 2);
   geo.computeVertexNormals();
   return geo;
 }
 
+function makeFloorBucket(level) {
+  const container = new THREE.Group();
+  container.name = `floor${level}Group`;
+
+  const slabs = new THREE.Group();
+  slabs.name = `floor${level}_slabs`;
+  const walls = new THREE.Group();
+  walls.name = `floor${level}_walls`;
+  const lintels = new THREE.Group();
+  lintels.name = `floor${level}_lintels`;
+  const openings = new THREE.Group();
+  openings.name = `floor${level}_openings`;
+  const stairs = new THREE.Group();
+  stairs.name = `floor${level}_stairs`;
+  const railings = new THREE.Group();
+  railings.name = `floor${level}_railings`;
+  const pergolas = new THREE.Group();
+  pergolas.name = `floor${level}_pergolas`;
+  const underlay = new THREE.Group();
+  underlay.name = `floor${level}_underlay`;
+  const ceiling = new THREE.Group();
+  ceiling.name = `floor${level}_ceiling`;
+  const furniture = new THREE.Group();
+  furniture.name = `floor${level}_furniture`;
+
+  container.add(slabs, walls, lintels, openings, stairs, railings, pergolas, underlay, ceiling, furniture);
+
+  return {
+    container,
+    slabs,
+    walls,
+    lintels,
+    openings,
+    stairs,
+    railings,
+    pergolas,
+    underlay,
+    ceiling,
+    furniture,
+  };
+}
+
 /**
  * Builds and manages the complete Livne House 3D architectural scene graph.
- * Designed cleanly with dedicated groups for Floor 1, future Furniture, and future Floor 2.
+ * Supports both 1-floor plans (v4) and multi-floor plans (v5, 2 floors + voids + pergolas + split view).
  */
 export class HouseBuilder {
   constructor(scene, materialLib, renderer) {
@@ -104,11 +168,21 @@ export class HouseBuilder {
     this.scene.add(this.root);
 
     this.planData = null;
+    this.floorCount = 1;
+    this.floorsMeta = [];
+    this.floorElevations = { 1: 0.0, 2: 3.5 };
+    this.floorHeights = { 1: 3.0, 2: 3.0 };
+
     this.renderMode = 'realistic';
+    this.floorView = 'all'; // 'all' | '1' | '2' | 'split'
+    this.criticFloor = 1;   // 1 | 2
     this.ceilingVisible = false;
     this.doorsOpen = true;
     this.groundVisible = true;
     this.underlayMode = 'none'; // 'cad' | 'colored' | 'none'
+
+    this._splitCurrentY = 0;
+    this._splitTargetY = 0;
 
     // Tracked collections for instant mode/toggle updates
     this.managedMeshes = [];
@@ -117,9 +191,14 @@ export class HouseBuilder {
     this.criticOnlyMeshes = [];
     this.hideInCriticMeshes = [];
 
-    this.underlayTextures = { cad: null, colored: null };
-    this.underlayMesh = null;
+    this.underlayTextures = {
+      1: { cad: null, colored: null },
+      2: { cad: null, colored: null },
+    };
+    this.underlayMeshes = { 1: null, 2: null };
+    this.splitGuidesGroup = null;
 
+    this.floorGroups = {};
     this.groups = {};
   }
 
@@ -129,6 +208,9 @@ export class HouseBuilder {
       this.root.remove(child);
       child.traverse((obj) => {
         if (obj.geometry) obj.geometry.dispose();
+        if (obj.material && obj.userData?.ownMaterial) {
+          obj.material.dispose();
+        }
       });
     }
     this.managedMeshes = [];
@@ -136,13 +218,12 @@ export class HouseBuilder {
     this.doorPivots = [];
     this.criticOnlyMeshes = [];
     this.hideInCriticMeshes = [];
-    this.underlayMesh = null;
+    this.underlayMeshes = { 1: null, 2: null };
+    this.splitGuidesGroup = null;
+    this.floorGroups = {};
     this.groups = {};
   }
 
-  /**
-   * Registers a mesh with material key, critic role, shadows, and optional crisp Sketch Mode edges.
-   */
   _registerMesh(mesh, {
     materialKey,
     criticRole = null,
@@ -151,12 +232,14 @@ export class HouseBuilder {
     addSketchEdges = true,
     edgeThreshold = 24,
     hideInCritic = false,
+    floor = 1,
   }) {
     mesh.castShadow = castShadow;
     mesh.receiveShadow = receiveShadow;
     mesh.userData.materialKey = materialKey;
     mesh.userData.criticRole = criticRole;
     mesh.userData.hideInCritic = hideInCritic;
+    mesh.userData.floor = floor;
 
     this.managedMeshes.push(mesh);
     if (hideInCritic) {
@@ -167,13 +250,52 @@ export class HouseBuilder {
       const edgesGeo = new THREE.EdgesGeometry(mesh.geometry, edgeThreshold);
       const edges = new THREE.LineSegments(edgesGeo, this.materialLib.sketchLineMaterial);
       edges.visible = this.renderMode === 'sketch';
-      edges.raycast = () => {}; // non-interactive
+      edges.raycast = () => {};
       edges.renderOrder = 2;
       mesh.add(edges);
       this.sketchEdges.push(edges);
     }
 
     return mesh;
+  }
+
+  _parseFloorsMeta(planData) {
+    const rawFloors = planData?.meta?.floors;
+    if (Array.isArray(rawFloors) && rawFloors.length > 0) {
+      const parsed = rawFloors.map((f, idx) => ({
+        level: Number(f.level ?? (f.id === 'floor2' ? 2 : idx + 1)),
+        id: f.id || `floor${idx + 1}`,
+        label: f.label || `Floor ${idx + 1}`,
+        labelHe: f.labelHe || '',
+        elevation: Number(f.elevation ?? (idx === 0 ? 0 : 3.5)),
+        ceilingHeight: Number(f.ceilingHeight ?? planData?.meta?.ceilingHeight ?? 3.0),
+        slabThickness: Number(f.slabThickness ?? planData?.meta?.slabThickness ?? 0.3),
+        cadUrl: f.cadUrl ?? (idx === 0 ? planData?.meta?.planImage?.cadUrl : null),
+        coloredUrl: f.coloredUrl ?? (idx === 0 ? planData?.meta?.planImage?.coloredUrl : null),
+      }));
+      parsed.sort((a, b) => a.level - b.level);
+      return parsed;
+    }
+
+    return [
+      {
+        level: 1,
+        id: 'floor1',
+        label: 'Floor 1',
+        labelHe: 'קומת קרקע',
+        elevation: 0.0,
+        ceilingHeight: Number(planData?.meta?.ceilingHeight ?? 3.0),
+        slabThickness: Number(planData?.meta?.slabThickness ?? 0.15),
+        cadUrl: planData?.meta?.planImage?.cadUrl || null,
+        coloredUrl: planData?.meta?.planImage?.coloredUrl || null,
+      },
+    ];
+  }
+
+  _itemFloor(obj) {
+    if (obj?.floor === 2 || obj?.floor === '2' || obj?.floor === 'floor2') return 2;
+    if (Number.isFinite(obj?.baseY) && obj.baseY >= 2.5 && this.floorCount >= 2) return 2;
+    return 1;
   }
 
   /**
@@ -183,50 +305,65 @@ export class HouseBuilder {
     this.clear();
     this.planData = planData;
 
-    const ceilingHeight = planData?.meta?.ceilingHeight ?? 3.0;
-    const slabThickness = planData?.meta?.slabThickness ?? 0.15;
+    this.floorsMeta = this._parseFloorsMeta(planData);
+    this.floorCount = this.floorsMeta.length;
+    this.floorElevations = { 1: 0.0, 2: 3.5 };
+    this.floorHeights = { 1: 3.0, 2: 3.0 };
+    for (const fm of this.floorsMeta) {
+      this.floorElevations[fm.level] = fm.elevation;
+      this.floorHeights[fm.level] = fm.ceilingHeight;
+    }
 
-    // Clean hierarchical scene graph (ready for Floor 2 & Furniture later)
-    const g = {
-      ground: new THREE.Group(),
-      underlay: new THREE.Group(),
-      floors: new THREE.Group(),
-      floor1: new THREE.Group(),
-      walls: new THREE.Group(),
-      lintels: new THREE.Group(),
-      openings: new THREE.Group(),
-      stairs: new THREE.Group(),
-      railings: new THREE.Group(),
-      ceiling: new THREE.Group(),
-      furniture: new THREE.Group(),
-      floor2: new THREE.Group(),
+    const slabThickness = this.floorsMeta[0]?.slabThickness ?? (planData?.meta?.slabThickness ?? 0.15);
+
+    const ground = new THREE.Group();
+    ground.name = 'groundGroup';
+    const f1 = makeFloorBucket(1);
+    const f2 = makeFloorBucket(2);
+
+    this.splitGuidesGroup = new THREE.Group();
+    this.splitGuidesGroup.name = 'splitGuidesGroup';
+    this.splitGuidesGroup.visible = false;
+
+    this.root.add(ground, f1.container, f2.container, this.splitGuidesGroup);
+    this.floorGroups = { 1: f1, 2: f2 };
+    this.groups = {
+      ground,
+      floors: f1.slabs,
+      floor1: f1.container,
+      floor2: f2.container,
+      walls: f1.walls,
+      lintels: f1.lintels,
+      openings: f1.openings,
+      stairs: f1.stairs,
+      railings: f1.railings,
+      pergolas: f1.pergolas,
+      underlay: f1.underlay,
+      ceiling: this.floorCount >= 2 ? f2.ceiling : f1.ceiling,
+      furniture: f1.furniture,
+      furnitureFloor2: f2.furniture,
     };
-    g.ground.name = 'groundGroup';
-    g.underlay.name = 'underlayGroup';
-    g.floors.name = 'floorsGroup';
-    g.floor1.name = 'floor1Group';
-    g.walls.name = 'wallsGroup';
-    g.lintels.name = 'lintelsGroup';
-    g.openings.name = 'openingsGroup';
-    g.stairs.name = 'stairsGroup';
-    g.railings.name = 'railingsGroup';
-    g.ceiling.name = 'ceilingGroup';
-    g.furniture.name = 'furnitureGroup_phase2';
-    g.floor2.name = 'floor2Group_phase2';
-    g.floor2.position.y = ceilingHeight + 0.16;
-
-    this.root.add(g.ground, g.underlay, g.floors, g.floor1, g.floor2);
-    g.floor1.add(g.walls, g.lintels, g.openings, g.stairs, g.railings, g.ceiling, g.furniture);
-    this.groups = g;
 
     this._buildGroundPerimeter(planData);
-    this._buildPlanUnderlay(planData);
+    this._buildPlanUnderlays(planData);
     this._buildFloorSlabsAndRooms(planData, slabThickness);
-    this._buildWallsAndOpenings(planData, ceilingHeight);
-    this._buildStairs(planData, ceilingHeight);
-    this._buildCeilingSlab(planData, ceilingHeight);
+    this._buildWallsAndOpenings(planData);
+    this._buildStairs(planData);
+    this._buildPergolas(planData);
+    this._buildCeilingAndRoofSlabs(planData);
+    if (this.floorCount >= 2) {
+      this._buildSplitGuideLines(planData);
+    }
+
+    if (this.floorCount < 2) {
+      this.floorView = 'all';
+      this.criticFloor = 1;
+      this._splitCurrentY = 0;
+      this._splitTargetY = 0;
+    }
 
     this.applyDoorsOpenState();
+    this.applyFloorViewState({ immediate: true });
     this.applyRenderMode(this.renderMode);
     this.setCeilingVisible(this.ceilingVisible);
     this.setUnderlayMode(this.underlayMode);
@@ -247,11 +384,12 @@ export class HouseBuilder {
       receiveShadow: true,
       addSketchEdges: false,
       hideInCritic: true,
+      floor: 1,
     });
     this.groups.ground.add(mesh);
   }
 
-  _buildPlanUnderlay(planData) {
+  _buildPlanUnderlays(planData) {
     const imgMeta = planData?.meta?.planImage;
     if (!imgMeta) return;
 
@@ -267,38 +405,37 @@ export class HouseBuilder {
     const cx = (wb.minX + wb.maxX) * 0.5;
     const cz = (wb.minZ + wb.maxZ) * 0.5;
 
-    const geo = new THREE.PlaneGeometry(width, height);
-    geo.rotateX(-Math.PI / 2);
+    for (const fm of this.floorsMeta) {
+      const geo = new THREE.PlaneGeometry(width, height);
+      geo.rotateX(-Math.PI / 2);
 
-    const mat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      toneMapped: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
-    });
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        toneMapped: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      });
 
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(cx, 0.004, cz);
-    mesh.renderOrder = 1;
-    mesh.visible = false;
-    mesh.receiveShadow = false;
-    mesh.castShadow = false;
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.userData.ownMaterial = true;
+      mesh.position.set(cx, fm.elevation + 0.004, cz);
+      mesh.renderOrder = 1;
+      mesh.visible = false;
+      mesh.receiveShadow = false;
+      mesh.castShadow = false;
 
-    this.underlayMesh = mesh;
-    this.groups.underlay.add(mesh);
+      this.underlayMeshes[fm.level] = mesh;
+      this.floorGroups[fm.level]?.underlay.add(mesh);
+    }
   }
 
   /**
-   * Preloads CAD and Colored floor plan textures so underlay toggling is instant & synchronous.
+   * Preloads CAD and Colored floor plan textures for every floor so underlay toggling is instant.
    */
   async loadPlanTextures(planData, planBasePath = './plans') {
-    const imgMeta = planData?.meta?.planImage;
-    if (!imgMeta) return { cad: false, colored: false };
-
     const loader = new THREE.TextureLoader();
     const maxAniso = this.renderer ? Math.min(16, this.renderer.capabilities.getMaxAnisotropy()) : 8;
-    const cacheBust = `?v=${Date.now()}`;
 
     const loadOne = (url) =>
       new Promise((resolve) => {
@@ -325,71 +462,119 @@ export class HouseBuilder {
             () => tryIndex(idx + 1)
           );
         };
-
         tryIndex(0);
       });
 
-    const [cadTex, coloredTex] = await Promise.all([
-      loadOne(imgMeta.cadUrl),
-      loadOne(imgMeta.coloredUrl),
-    ]);
+    // Dispose previous textures cleanly
+    for (const lvl of [1, 2]) {
+      if (this.underlayTextures[lvl]?.cad) this.underlayTextures[lvl].cad.dispose();
+      if (this.underlayTextures[lvl]?.colored) this.underlayTextures[lvl].colored.dispose();
+      this.underlayTextures[lvl] = { cad: null, colored: null };
+    }
 
-    if (this.underlayTextures.cad) this.underlayTextures.cad.dispose();
-    if (this.underlayTextures.colored) this.underlayTextures.colored.dispose();
+    const tasks = this.floorsMeta.map(async (fm) => {
+      const [cadTex, coloredTex] = await Promise.all([
+        loadOne(fm.cadUrl),
+        loadOne(fm.coloredUrl),
+      ]);
+      this.underlayTextures[fm.level] = { cad: cadTex, colored: coloredTex };
+    });
 
-    this.underlayTextures.cad = cadTex;
-    this.underlayTextures.colored = coloredTex;
+    await Promise.all(tasks);
     this.setUnderlayMode(this.underlayMode);
 
-    return { cad: Boolean(cadTex), colored: Boolean(coloredTex) };
+    return {
+      cad: Boolean(this.underlayTextures[1]?.cad),
+      colored: Boolean(this.underlayTextures[1]?.colored),
+      floor2Cad: Boolean(this.underlayTextures[2]?.cad),
+    };
   }
 
   _buildFloorSlabsAndRooms(planData, slabThickness) {
     const indoorPolys = planData?.floorSlab?.indoorPolygons || [];
     const patioPolys = planData?.floorSlab?.patioPolygons || [];
+    const baseThickness = Math.min(0.22, Math.max(0.12, slabThickness));
 
-    // Structural foundation slab under indoor footprint: y = [-slabThickness .. 0.000]
+    // Floor 1 Structural foundation slab: y = [-baseThickness .. 0.000]
     for (const poly of indoorPolys) {
-      const geo = createExtrudedPolygonGeometry(poly, slabThickness);
+      const geo = createExtrudedPolygonGeometry(poly, baseThickness);
       if (!geo) continue;
       const mesh = new THREE.Mesh(geo, this.materialLib.getMaterial('slab_foundation'));
-      mesh.position.y = -slabThickness;
+      mesh.position.y = -baseThickness;
       this._registerMesh(mesh, {
         materialKey: 'slab_foundation',
         castShadow: false,
         receiveShadow: true,
         addSketchEdges: true,
         hideInCritic: true,
+        floor: 1,
       });
-      this.groups.floors.add(mesh);
+      this.floorGroups[1].slabs.add(mesh);
     }
 
-    // Outdoor patio slab: y = [-slabThickness .. -0.008]
+    // Floor 1 Outdoor patio slab: y = [-baseThickness .. -0.008]
     for (const poly of patioPolys) {
-      const geo = createExtrudedPolygonGeometry(poly, slabThickness - 0.008);
+      const geo = createExtrudedPolygonGeometry(poly, baseThickness - 0.008);
       if (!geo) continue;
       const mesh = new THREE.Mesh(geo, this.materialLib.getMaterial('floor_stone_patio'));
-      mesh.position.y = -slabThickness;
+      mesh.position.y = -baseThickness;
       this._registerMesh(mesh, {
         materialKey: 'floor_stone_patio',
         castShadow: false,
         receiveShadow: true,
         addSketchEdges: true,
         hideInCritic: true,
+        floor: 1,
       });
-      this.groups.floors.add(mesh);
+      this.floorGroups[1].slabs.add(mesh);
     }
 
-    // Individual Room Floor Finishes at y = 0.0015 (above foundation slab, below 0.004m plan underlay)
+    // Upper floor structural slabs with exact void cutouts (e.g. stairwell & central patio)
+    const upperSlabs = planData?.floorSlab?.upperSlabs || [];
+    for (const slab of upperSlabs) {
+      const fl = this._itemFloor(slab) === 2 || Number(slab.elevation) >= 2.0 ? 2 : 1;
+      const elev = Number(slab.elevation ?? this.floorElevations[2] ?? 3.5);
+      const thick = Math.max(0.12, Number(slab.thickness ?? 0.38));
+      const holes = Array.isArray(slab.holes) ? slab.holes : null;
+      const geo = createExtrudedPolygonGeometry(slab.polygon, thick, holes);
+      if (!geo) continue;
+
+      let matKey = 'slab_foundation';
+      if (slab.kind === 'terrace' || slab.kind === 'balcony') {
+        matKey = 'terrace_tile';
+      } else if (slab.kind === 'roof_inaccessible') {
+        matKey = 'roof_membrane';
+      } else if (slab.kind === 'indoor') {
+        matKey = 'floor_porcelain_tile';
+      }
+
+      const mesh = new THREE.Mesh(geo, this.materialLib.getMaterial(matKey));
+      mesh.position.y = elev - thick;
+      this._registerMesh(mesh, {
+        materialKey: matKey,
+        castShadow: true,
+        receiveShadow: true,
+        addSketchEdges: true,
+        hideInCritic: true,
+        floor: fl,
+      });
+      this.floorGroups[fl].slabs.add(mesh);
+    }
+
+    // Individual Room Floor Finishes (Floor 1 at y = 0.0015, Floor 2 at y = f2Elev + 0.0015)
     const rooms = planData?.rooms || [];
     for (const room of rooms) {
       if (!Array.isArray(room.polygon) || room.polygon.length < 3) continue;
-      const geo = createFlatPolygonGeometry(room.polygon);
+      const fl = this._itemFloor(room);
+      const baseElev = Number.isFinite(room.elevation)
+        ? Number(room.elevation)
+        : (this.floorElevations[fl] ?? 0);
+      const geo = createFlatPolygonGeometry(room.polygon, room.holes || null);
       if (!geo) continue;
       const matKey = this.materialLib.getFloorMaterialKey(room.floorMaterial);
       const mesh = new THREE.Mesh(geo, this.materialLib.getMaterial(matKey));
       const isOutdoor = room.floorMaterial === 'stone_patio' || room.floorMaterial === 'grass';
-      mesh.position.y = isOutdoor ? -0.004 : 0.0015;
+      mesh.position.y = fl === 1 && isOutdoor ? -0.004 : baseElev + 0.0018;
       mesh.userData.roomId = room.id;
       this._registerMesh(mesh, {
         materialKey: matKey,
@@ -397,19 +582,26 @@ export class HouseBuilder {
         receiveShadow: true,
         addSketchEdges: false,
         hideInCritic: true,
+        floor: fl,
       });
-      this.groups.floors.add(mesh);
+      this.floorGroups[fl].slabs.add(mesh);
     }
   }
 
-  _buildWallsAndOpenings(planData, defaultHeight) {
+  _buildWallsAndOpenings(planData) {
     const walls = planData?.walls || [];
     for (const wall of walls) {
-      const baseY = wall.baseY ?? 0;
-      const wallH = wall.height ?? defaultHeight;
+      const fl = this._itemFloor(wall);
+      const defaultElev = this.floorElevations[fl] ?? 0;
+      const defaultH = this.floorHeights[fl] ?? 3.0;
+      const baseY = Number.isFinite(wall.baseY) ? Number(wall.baseY) : defaultElev;
+      const wallH = Number.isFinite(wall.height) ? Number(wall.height) : defaultH;
       const matKey = this.materialLib.getWallMaterialKey(wall.type);
+      const bucket = this.floorGroups[fl] || this.floorGroups[1];
 
-      // Case 1: Polygon Wall / Column / Shaft
+      const isParapet = wall.type === 'parapet';
+
+      // Case 1: Polygon Wall / Column / Shaft / Parapet
       if (Array.isArray(wall.polygon) && wall.polygon.length >= 3) {
         const geo = createExtrudedPolygonGeometry(wall.polygon, wallH);
         if (!geo) continue;
@@ -418,16 +610,18 @@ export class HouseBuilder {
         mesh.userData.wallId = wall.id;
         this._registerMesh(mesh, {
           materialKey: matKey,
-          criticRole: 'wall',
+          criticRole: wall.type === 'railing' ? 'opening' : 'wall',
           castShadow: true,
           receiveShadow: true,
           addSketchEdges: true,
+          hideInCritic: isParapet,
+          floor: fl,
         });
-        this.groups.walls.add(mesh);
+        bucket.walls.add(mesh);
         continue;
       }
 
-      // Case 2: Straight Wall Segment with Optional Openings
+      // Case 2: Straight Wall / Parapet / Glass Railing Segment
       if (!Array.isArray(wall.start) || !Array.isArray(wall.end)) continue;
       const [x1, z1] = wall.start;
       const [x2, z2] = wall.end;
@@ -439,22 +633,27 @@ export class HouseBuilder {
 
       const angleY = Math.atan2(-dz, dx);
 
-      // Separate local-space groups for wall body, lintels, and openings sharing identical transform
+      // Special Architectural Type: Glass & Timber/Metal Balustrade Railing
+      if (wall.type === 'railing') {
+        this._buildBalustradeRailing(bucket.walls, wall, x1, z1, baseY, length, wallH, thickness, angleY, fl);
+        continue;
+      }
+
       const wallGroup = new THREE.Group();
       wallGroup.position.set(x1, baseY, z1);
       wallGroup.rotation.y = angleY;
       wallGroup.userData.wallId = wall.id;
-      this.groups.walls.add(wallGroup);
+      bucket.walls.add(wallGroup);
 
       const lintelGroup = new THREE.Group();
       lintelGroup.position.set(x1, baseY, z1);
       lintelGroup.rotation.y = angleY;
-      this.groups.lintels.add(lintelGroup);
+      bucket.lintels.add(lintelGroup);
 
       const openingGroup = new THREE.Group();
       openingGroup.position.set(x1, baseY, z1);
       openingGroup.rotation.y = angleY;
-      this.groups.openings.add(openingGroup);
+      bucket.openings.add(openingGroup);
 
       const openings = Array.isArray(wall.openings) ? [...wall.openings] : [];
       openings.sort((a, b) => (a.offsetAlongWall ?? 0) - (b.offsetAlongWall ?? 0));
@@ -481,6 +680,8 @@ export class HouseBuilder {
             castShadow: true,
             receiveShadow: true,
             addSketchEdges: true,
+            hideInCritic: isParapet,
+            floor: fl,
           });
           wallGroup.add(pierMesh);
         }
@@ -501,11 +702,12 @@ export class HouseBuilder {
             receiveShadow: true,
             addSketchEdges: true,
             hideInCritic: true,
+            floor: fl,
           });
           wallGroup.add(sillMesh);
         }
 
-        // 3. Solid Lintel / Header above opening (placed in lintelsGroup so critic-mask BEV reveals cyan opening!)
+        // 3. Solid Lintel / Header above opening (hidden in critic-mask)
         const lintelH = wallH - topY;
         if (lintelH > 0.005) {
           const lintelGeo = new THREE.BoxGeometry(oW, lintelH, thickness);
@@ -518,12 +720,13 @@ export class HouseBuilder {
             receiveShadow: true,
             addSketchEdges: true,
             hideInCritic: true,
+            floor: fl,
           });
           lintelGroup.add(lintelMesh);
         }
 
-        // 4. Architectural Opening Assembly (frames, glass, sills, jambs, doors)
-        this._buildOpeningAssembly(openingGroup, op, oStart, oW, sillY, opH, thickness);
+        // 4. Architectural Opening Assembly
+        this._buildOpeningAssembly(openingGroup, op, oStart, oW, sillY, opH, thickness, fl);
 
         cursor = oEnd;
       }
@@ -540,24 +743,129 @@ export class HouseBuilder {
           castShadow: true,
           receiveShadow: true,
           addSketchEdges: true,
+          hideInCritic: isParapet,
+          floor: fl,
         });
         wallGroup.add(pierMesh);
+      }
+
+      // Crisp stone coping cap on roof parapets (hidden in critic-mask so footprint width stays exact)
+      if (wall.type === 'parapet' && openings.length === 0) {
+        const capH = 0.04;
+        const capGeo = new THREE.BoxGeometry(length + 0.02, capH, thickness + 0.035);
+        const capMesh = new THREE.Mesh(capGeo, this.materialLib.getMaterial('parapet_cap'));
+        capMesh.position.set(length * 0.5, wallH + capH * 0.5, 0);
+        this._registerMesh(capMesh, {
+          materialKey: 'parapet_cap',
+          criticRole: 'wall',
+          castShadow: true,
+          receiveShadow: true,
+          addSketchEdges: true,
+          hideInCritic: true,
+          floor: fl,
+        });
+        wallGroup.add(capMesh);
       }
     }
   }
 
-  _buildOpeningAssembly(parentGroup, op, oStart, oW, sillY, opH, wallThick) {
+  _buildBalustradeRailing(parentGroup, wall, x1, z1, baseY, length, height, thickness, angleY, floor) {
+    const g = new THREE.Group();
+    g.position.set(x1, baseY, z1);
+    g.rotation.y = angleY;
+    g.userData.wallId = wall.id;
+    parentGroup.add(g);
+
+    const railH = Math.max(0.85, height || 1.05);
+    const baseShoeH = 0.06;
+    const topBarH = 0.05;
+    const glassH = Math.max(0.2, railH - baseShoeH - topBarH);
+
+    // Subtle dark aluminum base shoe
+    const shoeMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(length, baseShoeH, Math.min(0.08, Math.max(0.05, thickness))),
+      this.materialLib.getMaterial('railing')
+    );
+    shoeMesh.position.set(length * 0.5, baseShoeH * 0.5, 0);
+    this._registerMesh(shoeMesh, {
+      materialKey: 'railing',
+      criticRole: 'opening',
+      castShadow: true,
+      receiveShadow: true,
+      addSketchEdges: true,
+      floor,
+    });
+    g.add(shoeMesh);
+
+    // Clear laminated safety glass balustrade panel
+    const glassMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(Math.max(0.05, length - 0.04), glassH, 0.018),
+      this.materialLib.getMaterial('railing_glass')
+    );
+    glassMesh.position.set(length * 0.5, baseShoeH + glassH * 0.5, 0);
+    this._registerMesh(glassMesh, {
+      materialKey: 'railing_glass',
+      criticRole: 'opening',
+      castShadow: false,
+      receiveShadow: false,
+      addSketchEdges: false,
+      hideInCritic: true,
+      floor,
+    });
+    g.add(glassMesh);
+
+    // Warm oak / timber top handrail cap
+    const topMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(length + 0.02, topBarH, 0.065),
+      this.materialLib.getMaterial('frame_aluminum')
+    );
+    topMesh.position.set(length * 0.5, railH - topBarH * 0.5, 0);
+    this._registerMesh(topMesh, {
+      materialKey: 'frame_aluminum',
+      criticRole: 'opening',
+      castShadow: true,
+      receiveShadow: true,
+      addSketchEdges: true,
+      hideInCritic: true,
+      floor,
+    });
+    g.add(topMesh);
+
+    // Slim vertical dark-metal stanchion posts at ends and every ~1.4m
+    const spans = Math.max(1, Math.round(length / 1.4));
+    for (let i = 0; i <= spans; i++) {
+      const px = (length * i) / spans;
+      const post = new THREE.Mesh(
+        new THREE.BoxGeometry(0.032, railH - topBarH, 0.04),
+        this.materialLib.getMaterial('railing')
+      );
+      post.position.set(px, (railH - topBarH) * 0.5, 0);
+      this._registerMesh(post, {
+        materialKey: 'railing',
+        criticRole: 'opening',
+        castShadow: true,
+        receiveShadow: false,
+        addSketchEdges: false,
+        hideInCritic: true,
+        floor,
+      });
+      g.add(post);
+    }
+  }
+
+  _buildOpeningAssembly(parentGroup, op, oStart, oW, sillY, opH, wallThick, floor = 1) {
     const kind = op.kind || 'door';
     const centerX = oStart + oW * 0.5;
     const centerY = sillY + opH * 0.5;
 
-    // Exact cyan footprint bar visible ONLY in critic-mask mode so BEV alignment sees clean cyan openings
+    // Exact cyan footprint bar visible ONLY in critic-mask mode
     const criticBarGeo = new THREE.BoxGeometry(oW, Math.max(0.25, opH), wallThick);
     const criticBar = new THREE.Mesh(criticBarGeo, this.materialLib.critic.opening);
     criticBar.position.set(centerX, centerY, 0);
     criticBar.visible = false;
     criticBar.castShadow = false;
     criticBar.receiveShadow = false;
+    criticBar.userData.floor = floor;
     parentGroup.add(criticBar);
     this.criticOnlyMeshes.push(criticBar);
 
@@ -571,13 +879,13 @@ export class HouseBuilder {
         receiveShadow: opts.receiveShadow ?? true,
         addSketchEdges: opts.addSketchEdges ?? true,
         hideInCritic: opts.hideInCritic ?? true,
+        floor,
       });
       parentGroup.add(mesh);
       return mesh;
     };
 
     if (kind === 'opening') {
-      // Clean open passage / archway with subtle recessed reveal trim
       const trimT = 0.014;
       const trimDepth = wallThick + 0.012;
       addPart(new THREE.BoxGeometry(trimT, opH, trimDepth), oStart + trimT * 0.5, centerY, 0, 'wall_interior', { addSketchEdges: false });
@@ -589,21 +897,18 @@ export class HouseBuilder {
       const frameFace = 0.045;
       const frameDepth = Math.min(wallThick * 0.58, 0.11);
 
-      // Perimeter dark aluminum frame (4 non-overlapping bars)
       addPart(new THREE.BoxGeometry(oW, frameFace, frameDepth), centerX, sillY + frameFace * 0.5, 0, 'frame_aluminum');
       addPart(new THREE.BoxGeometry(oW, frameFace, frameDepth), centerX, sillY + opH - frameFace * 0.5, 0, 'frame_aluminum');
       const innerH = Math.max(0.05, opH - frameFace * 2);
       addPart(new THREE.BoxGeometry(frameFace, innerH, frameDepth), oStart + frameFace * 0.5, centerY, 0, 'frame_aluminum');
       addPart(new THREE.BoxGeometry(frameFace, innerH, frameDepth), oStart + oW - frameFace * 0.5, centerY, 0, 'frame_aluminum');
 
-      // Mullions for wider windows
       const panes = oW >= 2.1 ? 3 : oW >= 1.1 ? 2 : 1;
       for (let m = 1; m < panes; m++) {
         const mx = oStart + (oW * m) / panes;
         addPart(new THREE.BoxGeometry(0.036, innerH, frameDepth * 0.85), mx, centerY, 0, 'frame_aluminum');
       }
 
-      // Recessed stone window sill cap (skip on floor-to-ceiling windows where sillY <= 0.05)
       if (sillY > 0.05) {
         const sillCapH = 0.028;
         addPart(
@@ -616,7 +921,6 @@ export class HouseBuilder {
         );
       }
 
-      // Crisp reflective glass pane
       const glassW = Math.max(0.05, oW - frameFace * 2);
       addPart(
         new THREE.BoxGeometry(glassW, innerH, 0.012),
@@ -633,7 +937,6 @@ export class HouseBuilder {
       const frameFace = 0.05;
       const frameDepth = Math.min(wallThick * 0.72, 0.14);
 
-      // Outer perimeter track & jambs
       addPart(new THREE.BoxGeometry(oW, 0.02, frameDepth), centerX, sillY + 0.01, 0, 'frame_aluminum');
       addPart(new THREE.BoxGeometry(oW, frameFace, frameDepth), centerX, sillY + opH - frameFace * 0.5, 0, 'frame_aluminum');
       const innerH = Math.max(0.1, opH - frameFace - 0.02);
@@ -641,7 +944,6 @@ export class HouseBuilder {
       addPart(new THREE.BoxGeometry(frameFace, innerH, frameDepth), oStart + frameFace * 0.5, innerCenterY, 0, 'frame_aluminum');
       addPart(new THREE.BoxGeometry(frameFace, innerH, frameDepth), oStart + oW - frameFace * 0.5, innerCenterY, 0, 'frame_aluminum');
 
-      // Overlapping sliding glass panels (2 or 3 leaves depending on span)
       const leafCount = oW >= 3.2 ? 3 : 2;
       const innerW = Math.max(0.2, oW - frameFace * 2);
       const leafW = innerW / leafCount + 0.03;
@@ -651,13 +953,11 @@ export class HouseBuilder {
         const lx = oStart + frameFace + (innerW / leafCount) * (i + 0.5);
         const lz = (i % 2 === 0 ? -1 : 1) * (frameDepth * 0.22);
 
-        // Panel stiles & rails
         addPart(new THREE.BoxGeometry(stileW, innerH, 0.036), lx - leafW * 0.5 + stileW * 0.5, innerCenterY, lz, 'frame_aluminum');
         addPart(new THREE.BoxGeometry(stileW, innerH, 0.036), lx + leafW * 0.5 - stileW * 0.5, innerCenterY, lz, 'frame_aluminum');
         addPart(new THREE.BoxGeometry(leafW - stileW * 2, stileW, 0.036), lx, sillY + 0.02 + stileW * 0.5, lz, 'frame_aluminum');
         addPart(new THREE.BoxGeometry(leafW - stileW * 2, stileW, 0.036), lx, sillY + opH - frameFace - stileW * 0.5, lz, 'frame_aluminum');
 
-        // Glass pane
         addPart(
           new THREE.BoxGeometry(Math.max(0.05, leafW - stileW * 2), Math.max(0.1, innerH - stileW * 2), 0.01),
           lx,
@@ -676,14 +976,12 @@ export class HouseBuilder {
     const jambMatKey = kind === 'entrance_door' ? 'frame_aluminum' : kind === 'mamad_door' ? 'door_mamad' : 'door_interior';
     const leafMatKey = kind === 'entrance_door' ? 'door_entrance' : kind === 'mamad_door' ? 'door_mamad' : 'door_interior';
 
-    // Jambs (left, right, top header)
     addPart(new THREE.BoxGeometry(jambThick, opH, jambDepth), oStart + jambThick * 0.5, centerY, 0, jambMatKey);
     addPart(new THREE.BoxGeometry(jambThick, opH, jambDepth), oStart + oW - jambThick * 0.5, centerY, 0, jambMatKey);
     const clearW = Math.max(0.2, oW - jambThick * 2);
     const clearH = Math.max(0.4, opH - jambThick);
     addPart(new THREE.BoxGeometry(clearW, jambThick, jambDepth), centerX, sillY + opH - jambThick * 0.5, 0, jambMatKey);
 
-    // Hinged door leaf (pivoted so "Doors Open" toggle swings cleanly out of walking path)
     const swing = op.swing || 'left_in';
     const hingeRight = swing.startsWith('right');
     const swingOut = swing.endsWith('out');
@@ -694,7 +992,7 @@ export class HouseBuilder {
     pivot.position.set(pivotX, sillY, pivotZ);
 
     const openDir = (hingeRight ? -1 : 1) * (swingOut ? -1 : 1);
-    const openAngle = kind === 'mamad_door' ? openDir * 0.95 : openDir * 1.15; // ~55-66 deg ajar
+    const openAngle = kind === 'mamad_door' ? openDir * 0.95 : openDir * 1.15;
     pivot.userData.openAngle = openAngle;
     parentGroup.add(pivot);
     this.doorPivots.push(pivot);
@@ -714,10 +1012,10 @@ export class HouseBuilder {
       receiveShadow: true,
       addSketchEdges: true,
       hideInCritic: true,
+      floor,
     });
     pivot.add(leafMesh);
 
-    // Architectural Door Handle (both sides of leaf)
     const handleX = hingeRight ? -leafW + 0.08 : leafW - 0.08;
     const handleY = Math.min(clearH - 0.2, 1.02);
     const handleGeo =
@@ -733,18 +1031,27 @@ export class HouseBuilder {
       receiveShadow: false,
       addSketchEdges: false,
       hideInCritic: true,
+      floor,
     });
     pivot.add(handleMesh);
   }
 
-  _buildStairs(planData, ceilingHeight = 3.0) {
+  _buildStairs(planData) {
     const stairsList = planData?.stairs || [];
-    const maxRailTopY = ceilingHeight - 0.04;
 
     for (const stair of stairsList) {
+      const fl = this._itemFloor(stair);
+      const bucket = this.floorGroups[fl] || this.floorGroups[1];
       const steps = Array.isArray(stair.steps) ? [...stair.steps] : [];
       steps.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
       if (steps.length === 0) continue;
+
+      // On 2-floor plans stairs climb cleanly up to Floor 2 (3.50m + 0.95m handrail);
+      // on 1-floor plans clip handrail cleanly under the 3.0m ceiling slab.
+      const maxRailTopY =
+        this.floorCount >= 2
+          ? (this.floorElevations[2] ?? 3.5) + 0.98
+          : (this.floorHeights[1] ?? 3.0) - 0.04;
 
       const stepCenters = [];
 
@@ -759,7 +1066,6 @@ export class HouseBuilder {
         const treadThick = Math.min(0.032, totalH * 0.3);
         const bodyH = Math.max(0.01, totalH - treadThick);
 
-        // Solid concrete/plaster stair body (respects cantilevered step.baseY for headroom)
         const bodyGeo = createExtrudedPolygonGeometry(poly, bodyH);
         if (bodyGeo) {
           const bodyMesh = new THREE.Mesh(bodyGeo, this.materialLib.getMaterial('stair_riser'));
@@ -771,11 +1077,11 @@ export class HouseBuilder {
             receiveShadow: true,
             addSketchEdges: true,
             hideInCritic,
+            floor: fl,
           });
-          this.groups.stairs.add(bodyMesh);
+          bucket.stairs.add(bodyMesh);
         }
 
-        // Warm oak/stone tread top cap
         const treadGeo = createExtrudedPolygonGeometry(poly, treadThick);
         if (treadGeo) {
           const treadMesh = new THREE.Mesh(treadGeo, this.materialLib.getMaterial('stair_tread'));
@@ -787,11 +1093,11 @@ export class HouseBuilder {
             receiveShadow: true,
             addSketchEdges: true,
             hideInCritic,
+            floor: fl,
           });
-          this.groups.stairs.add(treadMesh);
+          bucket.stairs.add(treadMesh);
         }
 
-        // Compute centroid + edge point for slim modern handrail
         let sx = 0;
         let sz = 0;
         for (const [px, pz] of poly) {
@@ -806,7 +1112,6 @@ export class HouseBuilder {
         });
       }
 
-      // Slim dark-aluminum architectural handrail along step run (clipped cleanly below ceiling slab)
       if (stepCenters.length >= 2) {
         const railHeight = 0.92;
         const railPoints = [];
@@ -818,11 +1123,9 @@ export class HouseBuilder {
           const tx = next.cx - prev.cx;
           const tz = next.cz - prev.cz;
           const tLen = Math.hypot(tx, tz) || 1;
-          // Right-hand side perpendicular normal
           const nx = -tz / tLen;
           const nz = tx / tLen;
 
-          // Project polygon vertices onto perpendicular to find side edge offset
           let maxProj = 0;
           for (const [px, pz] of cur.poly) {
             const proj = (px - cur.cx) * nx + (pz - cur.cz) * nz;
@@ -833,25 +1136,24 @@ export class HouseBuilder {
           const rz = cur.cz + nz * offset;
           const rawTopY = cur.y + railHeight;
 
-          // Stop rail cleanly before penetrating ceilingHeight slab
-          if (cur.y >= maxRailTopY - 0.14) {
-            break;
-          }
-
+          if (cur.y >= maxRailTopY - 0.14) break;
           const clippedTopY = Math.min(rawTopY, maxRailTopY);
           const postH = clippedTopY - cur.y;
           if (postH < 0.14) break;
 
-          // If this step hits the ceiling cap, interpolate exact intersection with previous point & stop
           if (rawTopY > maxRailTopY) {
             if (railPoints.length > 0) {
               const lastPt = railPoints[railPoints.length - 1];
               const dy = rawTopY - lastPt.y;
               if (dy > 1e-3 && lastPt.y < maxRailTopY) {
                 const t = Math.min(1, Math.max(0, (maxRailTopY - lastPt.y) / dy));
-                const ix = lastPt.x + (rx - lastPt.x) * t;
-                const iz = lastPt.z + (rz - lastPt.z) * t;
-                railPoints.push(new THREE.Vector3(ix, maxRailTopY, iz));
+                railPoints.push(
+                  new THREE.Vector3(
+                    lastPt.x + (rx - lastPt.x) * t,
+                    maxRailTopY,
+                    lastPt.z + (rz - lastPt.z) * t
+                  )
+                );
               }
             }
             break;
@@ -859,7 +1161,6 @@ export class HouseBuilder {
 
           railPoints.push(new THREE.Vector3(rx, clippedTopY, rz));
 
-          // Vertical baluster post every 2 steps (plus first and last below ceiling)
           const nextIsClipped = i === stepCenters.length - 1 || stepCenters[i + 1].y + railHeight > maxRailTopY;
           if (i === 0 || nextIsClipped || i % 2 === 0) {
             const postGeo = new THREE.CylinderGeometry(0.012, 0.012, postH, 8);
@@ -871,12 +1172,12 @@ export class HouseBuilder {
               receiveShadow: false,
               addSketchEdges: false,
               hideInCritic: true,
+              floor: fl,
             });
-            this.groups.railings.add(postMesh);
+            bucket.railings.add(postMesh);
           }
         }
 
-        // Top handrail segments connecting consecutive posts
         for (let i = 0; i < railPoints.length - 1; i++) {
           const p0 = railPoints[i];
           const p1 = railPoints[i + 1];
@@ -896,14 +1197,159 @@ export class HouseBuilder {
             receiveShadow: false,
             addSketchEdges: false,
             hideInCritic: true,
+            floor: fl,
           });
-          this.groups.railings.add(barMesh);
+          bucket.railings.add(barMesh);
         }
       }
     }
   }
 
-  _buildCeilingSlab(planData, ceilingHeight) {
+  /**
+   * Builds slatted architectural wooden pergolas (e.g. West Garden Patio & North Laundry terrace).
+   */
+  _buildPergolas(planData) {
+    const pergolas = Array.isArray(planData?.pergolas) ? planData.pergolas : [];
+    for (const pg of pergolas) {
+      const fl = pg.floor === 2 ? 2 : 1;
+      const bucket = this.floorGroups[fl] || this.floorGroups[1];
+      const elev = Number(pg.elevation ?? pg.baseY ?? (this.floorHeights[1] ?? 3.12));
+      const beamH = Math.max(0.08, Number(pg.beamHeight ?? pg.height ?? 0.16));
+
+      // Case 1: Explicit slat polygons provided by CAD extractor
+      if (Array.isArray(pg.slats) && pg.slats.length > 0) {
+        for (const slatPoly of pg.slats) {
+          const poly = Array.isArray(slatPoly?.polygon) ? slatPoly.polygon : slatPoly;
+          const geo = createExtrudedPolygonGeometry(poly, beamH);
+          if (!geo) continue;
+          const mesh = new THREE.Mesh(geo, this.materialLib.getMaterial('pergola_wood'));
+          mesh.position.y = elev;
+          this._registerMesh(mesh, {
+            materialKey: 'pergola_wood',
+            castShadow: true,
+            receiveShadow: true,
+            addSketchEdges: true,
+            hideInCritic: true,
+            floor: fl,
+          });
+          bucket.pergolas.add(mesh);
+        }
+      }
+
+      // Perimeter frame beams & auto-slats from bounding polygon
+      const cleanPoly = cleanPolygonXZ(pg.polygon);
+      if (cleanPoly) {
+        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+        for (const [x, z] of cleanPoly) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+        const spanX = maxX - minX;
+        const spanZ = maxZ - minZ;
+        const cx = (minX + maxX) * 0.5;
+        const cz = (minZ + maxZ) * 0.5;
+        const frameW = 0.11;
+        const frameH = beamH + 0.04;
+
+        // 4 outer timber perimeter fascia beams
+        const addBeam = (w, h, d, x, y, z) => {
+          const mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(w, h, d),
+            this.materialLib.getMaterial('pergola_wood')
+          );
+          mesh.position.set(x, y, z);
+          this._registerMesh(mesh, {
+            materialKey: 'pergola_wood',
+            castShadow: true,
+            receiveShadow: true,
+            addSketchEdges: true,
+            hideInCritic: true,
+            floor: fl,
+          });
+          bucket.pergolas.add(mesh);
+        };
+
+        addBeam(spanX, frameH, frameW, cx, elev + frameH * 0.5, minZ + frameW * 0.5);
+        addBeam(spanX, frameH, frameW, cx, elev + frameH * 0.5, maxZ - frameW * 0.5);
+        addBeam(frameW, frameH, Math.max(0.1, spanZ - frameW * 2), minX + frameW * 0.5, elev + frameH * 0.5, cz);
+        addBeam(frameW, frameH, Math.max(0.1, spanZ - frameW * 2), maxX - frameW * 0.5, elev + frameH * 0.5, cz);
+
+        // If no explicit slats were provided, generate crisp architectural timber slats across shorter span
+        if (!Array.isArray(pg.slats) || pg.slats.length === 0) {
+          const slatW = Math.max(0.035, Number(pg.slatWidth ?? 0.055));
+          const slatSpacing = Math.max(0.12, Number(pg.slatSpacing ?? 0.24));
+          const axis = pg.slatAxis || (spanX <= spanZ ? 'x' : 'z');
+
+          if (axis === 'x') {
+            // Slats span along X, arrayed along Z
+            const count = Math.max(2, Math.floor((spanZ - frameW * 2) / slatSpacing));
+            const step = (spanZ - frameW * 2) / (count + 1);
+            for (let i = 1; i <= count; i++) {
+              addBeam(Math.max(0.1, spanX - frameW * 2), beamH, slatW, cx, elev + beamH * 0.5, minZ + frameW + i * step);
+            }
+          } else {
+            // Slats span along Z, arrayed along X
+            const count = Math.max(2, Math.floor((spanX - frameW * 2) / slatSpacing));
+            const step = (spanX - frameW * 2) / (count + 1);
+            for (let i = 1; i <= count; i++) {
+              addBeam(slatW, beamH, Math.max(0.1, spanZ - frameW * 2), minX + frameW + i * step, elev + beamH * 0.5, cz);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  _buildCeilingAndRoofSlabs(planData) {
+    if (this.floorCount >= 2) {
+      // Floor 2 roof slabs (toggleable via Ceiling/Roof switch)
+      const roofSlabs = planData?.floorSlab?.roofSlabs || [];
+      const f2Top = (this.floorElevations[2] ?? 3.5) + (this.floorHeights[2] ?? 3.0);
+
+      if (roofSlabs.length > 0) {
+        for (const slab of roofSlabs) {
+          const elev = Number(slab.elevation ?? f2Top);
+          const thick = Math.max(0.14, Number(slab.thickness ?? 0.26));
+          const geo = createExtrudedPolygonGeometry(slab.polygon, thick, slab.holes || null);
+          if (!geo) continue;
+          const mesh = new THREE.Mesh(geo, this.materialLib.getMaterial('ceiling'));
+          mesh.position.y = elev;
+          this._registerMesh(mesh, {
+            materialKey: 'ceiling',
+            castShadow: true,
+            receiveShadow: true,
+            addSketchEdges: true,
+            hideInCritic: true,
+            floor: 2,
+          });
+          this.floorGroups[2].ceiling.add(mesh);
+        }
+      } else {
+        // Fallback: use Floor 2 indoor upperSlabs as roof footprint
+        const f2Indoor = (planData?.floorSlab?.upperSlabs || []).filter((s) => s.kind === 'indoor');
+        for (const slab of f2Indoor) {
+          const geo = createExtrudedPolygonGeometry(slab.polygon, 0.24, slab.holes || null);
+          if (!geo) continue;
+          const mesh = new THREE.Mesh(geo, this.materialLib.getMaterial('ceiling'));
+          mesh.position.y = f2Top;
+          this._registerMesh(mesh, {
+            materialKey: 'ceiling',
+            castShadow: true,
+            receiveShadow: true,
+            addSketchEdges: true,
+            hideInCritic: true,
+            floor: 2,
+          });
+          this.floorGroups[2].ceiling.add(mesh);
+        }
+      }
+      return;
+    }
+
+    // 1-floor plan (v4): Floor 1 ceiling slab at ceilingHeight
+    const ceilingHeight = this.floorHeights[1] ?? 3.0;
     const indoorPolys = planData?.floorSlab?.indoorPolygons || [];
     const ceilingThick = 0.16;
 
@@ -918,9 +1364,128 @@ export class HouseBuilder {
         receiveShadow: true,
         addSketchEdges: true,
         hideInCritic: true,
+        floor: 1,
       });
-      this.groups.ceiling.add(mesh);
+      this.floorGroups[1].ceiling.add(mesh);
     }
+  }
+
+  /**
+   * Builds subtle vertical dashed corner guide lines connecting Floor 1 to exploded Floor 2 in Split view.
+   */
+  _buildSplitGuideLines(planData) {
+    const f2Walls = (planData?.walls || []).filter((w) => this._itemFloor(w) === 2);
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    const addPt = (x, z) => {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
+    };
+    for (const w of f2Walls) {
+      if (Array.isArray(w.start) && Array.isArray(w.end)) {
+        addPt(w.start[0], w.start[1]);
+        addPt(w.end[0], w.end[1]);
+      } else if (Array.isArray(w.polygon)) {
+        for (const [x, z] of w.polygon) addPt(x, z);
+      }
+    }
+    if (!Number.isFinite(minX)) {
+      minX = -8; maxX = 8; minZ = -6; maxZ = 6;
+    }
+
+    const corners = [
+      [minX, minZ],
+      [maxX, minZ],
+      [maxX, maxZ],
+      [minX, maxZ],
+    ];
+    const y0 = this.floorHeights[1] ?? 3.12;
+    const y1 = y0 + SPLIT_OFFSET_Y;
+
+    const lineMat = new THREE.LineDashedMaterial({
+      color: 0x38bdf8,
+      dashSize: 0.25,
+      gapSize: 0.18,
+      transparent: true,
+      opacity: 0.72,
+    });
+
+    for (const [cx, cz] of corners) {
+      const geo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(cx, y0, cz),
+        new THREE.Vector3(cx, y1, cz),
+      ]);
+      const line = new THREE.Line(geo, lineMat);
+      line.computeLineDistances();
+      line.userData.ownMaterial = true;
+      this.splitGuidesGroup.add(line);
+    }
+  }
+
+  setFloorView(mode, { immediate = false } = {}) {
+    const allowed = ['all', '1', '2', 'split'];
+    const normalized = this.floorCount >= 2 && allowed.includes(String(mode)) ? String(mode) : 'all';
+    this.floorView = normalized;
+    this.applyFloorViewState({ immediate });
+  }
+
+  setCriticFloor(floorNum) {
+    const fl = Number(floorNum) === 2 && this.floorCount >= 2 ? 2 : 1;
+    this.criticFloor = fl;
+    if (this.renderMode === 'critic-mask') {
+      this.applyRenderMode('critic-mask');
+    }
+  }
+
+  applyFloorViewState({ immediate = false } = {}) {
+    if (!this.floorGroups[1] || !this.floorGroups[2]) return;
+
+    const isCritic = this.renderMode === 'critic-mask';
+    if (isCritic) {
+      this.floorGroups[1].container.visible = this.criticFloor === 1;
+      this.floorGroups[2].container.visible = this.criticFloor === 2 && this.floorCount >= 2;
+      this.floorGroups[2].container.position.y = 0;
+      if (this.splitGuidesGroup) this.splitGuidesGroup.visible = false;
+      return;
+    }
+
+    const isMulti = this.floorCount >= 2;
+    const showF2 = isMulti && this.floorView !== '1';
+    this.floorGroups[1].container.visible = true;
+    this.floorGroups[2].container.visible = showF2;
+
+    this._splitTargetY = isMulti && this.floorView === 'split' ? SPLIT_OFFSET_Y : 0;
+    if (immediate) {
+      this._splitCurrentY = this._splitTargetY;
+      this.floorGroups[2].container.position.y = this._splitCurrentY;
+    }
+
+    if (this.splitGuidesGroup) {
+      this.splitGuidesGroup.visible = isMulti && this.floorView === 'split';
+    }
+
+    // Update ceiling visibility cleanly per floorView
+    this._applyCeilingVisibility();
+    this.setUnderlayMode(this.underlayMode);
+  }
+
+  /**
+   * Smoothly animates Floor 2 vertical offset during Split transitions.
+   */
+  update(dt) {
+    if (!this.floorGroups[2] || this.renderMode === 'critic-mask') return;
+    const diff = this._splitTargetY - this._splitCurrentY;
+    if (Math.abs(diff) < 0.002) {
+      if (this._splitCurrentY !== this._splitTargetY) {
+        this._splitCurrentY = this._splitTargetY;
+        this.floorGroups[2].container.position.y = this._splitCurrentY;
+      }
+      return;
+    }
+    const alpha = Math.min(1, Math.max(0.01, dt) * 10);
+    this._splitCurrentY += diff * alpha;
+    this.floorGroups[2].container.position.y = this._splitCurrentY;
   }
 
   applyDoorsOpenState() {
@@ -934,11 +1499,24 @@ export class HouseBuilder {
     this.applyDoorsOpenState();
   }
 
+  _applyCeilingVisibility() {
+    const isCritic = this.renderMode === 'critic-mask';
+    if (this.floorCount >= 2) {
+      if (this.floorGroups[1]?.ceiling) this.floorGroups[1].ceiling.visible = false;
+      if (this.floorGroups[2]?.ceiling) {
+        // In F2 cutaway focus or Split diagram, keep roof open unless user explicitly turned Ceiling/Roof ON
+        this.floorGroups[2].ceiling.visible = isCritic ? false : this.ceilingVisible;
+      }
+    } else {
+      if (this.floorGroups[1]?.ceiling) {
+        this.floorGroups[1].ceiling.visible = isCritic ? false : this.ceilingVisible;
+      }
+    }
+  }
+
   setCeilingVisible(visible) {
     this.ceilingVisible = Boolean(visible);
-    if (this.groups.ceiling) {
-      this.groups.ceiling.visible = this.renderMode === 'critic-mask' ? false : this.ceilingVisible;
-    }
+    this._applyCeilingVisibility();
   }
 
   setGroundVisible(visible) {
@@ -952,20 +1530,37 @@ export class HouseBuilder {
     const normalized = mode === 'cad' || mode === 'colored' ? mode : 'none';
     this.underlayMode = normalized;
 
-    if (!this.underlayMesh) return;
+    const m1 = this.underlayMeshes[1];
+    const m2 = this.underlayMeshes[2];
+    if (m1) m1.visible = false;
+    if (m2) m2.visible = false;
 
-    if (this.renderMode === 'critic-mask' || normalized === 'none') {
-      this.underlayMesh.visible = false;
-      return;
-    }
+    if (this.renderMode === 'critic-mask' || normalized === 'none') return;
 
-    const tex = normalized === 'cad' ? this.underlayTextures.cad : this.underlayTextures.colored;
-    if (tex) {
-      this.underlayMesh.material.map = tex;
-      this.underlayMesh.material.needsUpdate = true;
-      this.underlayMesh.visible = true;
+    const applyTex = (mesh, level) => {
+      if (!mesh) return false;
+      const bank = this.underlayTextures[level] || {};
+      // For Floor 2 (which has CAD plan only), fallback gracefully to CAD when 'colored' is selected
+      const tex =
+        normalized === 'cad'
+          ? bank.cad
+          : bank.colored || (level === 2 ? bank.cad : null);
+      if (tex) {
+        mesh.material.map = tex;
+        mesh.material.needsUpdate = true;
+        mesh.visible = true;
+        return true;
+      }
+      return false;
+    };
+
+    if (this.floorCount >= 2 && this.floorView === '2') {
+      if (!applyTex(m2, 2)) applyTex(m1, 1);
+    } else if (this.floorCount >= 2 && this.floorView === 'split') {
+      applyTex(m1, 1);
+      applyTex(m2, 2);
     } else {
-      this.underlayMesh.visible = false;
+      applyTex(m1, 1);
     }
   }
 
@@ -981,6 +1576,10 @@ export class HouseBuilder {
         mesh.visible = false;
         continue;
       }
+      if (isCritic && mesh.userData.floor !== this.criticFloor) {
+        mesh.visible = false;
+        continue;
+      }
       mesh.visible = true;
       mesh.material = this.materialLib.getMaterial(
         mesh.userData.materialKey,
@@ -990,29 +1589,28 @@ export class HouseBuilder {
     }
 
     for (const bar of this.criticOnlyMeshes) {
-      bar.visible = isCritic;
+      bar.visible = isCritic && bar.userData.floor === this.criticFloor;
     }
 
     for (const edge of this.sketchEdges) {
       edge.visible = isSketch;
     }
 
-    if (this.groups.ceiling) {
-      this.groups.ceiling.visible = isCritic ? false : this.ceilingVisible;
+    for (const lvl of [1, 2]) {
+      const fg = this.floorGroups[lvl];
+      if (!fg) continue;
+      fg.lintels.visible = !isCritic;
+      fg.railings.visible = !isCritic;
+      fg.pergolas.visible = !isCritic;
+      fg.slabs.visible = !isCritic;
     }
-    if (this.groups.lintels) {
-      this.groups.lintels.visible = !isCritic;
-    }
-    if (this.groups.railings) {
-      this.groups.railings.visible = !isCritic;
-    }
+
     if (this.groups.ground) {
       this.groups.ground.visible = isCritic ? false : this.groundVisible;
     }
-    if (this.groups.floors) {
-      this.groups.floors.visible = !isCritic;
-    }
 
+    this.applyFloorViewState({ immediate: true });
+    this._applyCeilingVisibility();
     this.setUnderlayMode(this.underlayMode);
   }
 }

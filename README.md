@@ -59,7 +59,8 @@ Edit `public/plans/<snapshot-id>/house-plan.json` (or preview edits live via **L
 - **Full-State URL Routing** (all parameters restored identically on load):
   - `plan=<snapshot-id>` — active registered snapshot.
   - `cam=px,py,pz,tx,ty,tz` — exact camera position & look-at target (to 3 decimals).
-  - `nav=orbit|fp-walk|fp-fly` (legacy `walk` supported), `view=perspective|ortho-bev`, `style=realistic|sketch`, `op=0..100`, `underlay=cad|colored|none`, `ceil=1|0`, `doors=1|0`, `furn=1|0`, `world=real-world|google-3d-tiles|lawn`, `parcel=1|0`, `fence=1|0`, `neighbors=1|0`, `light=1|0`, `shadows=1|0`, `int=1|0`, `date=YYYY-MM-DD`, `time=HH:MM`.
+  - `nav=orbit|fp-walk|fp-fly` (legacy `walk` supported), `view=perspective|ortho-bev`, `style=realistic|sketch`, `op=0..100`, `underlay=cad|colored|none`, `ceil=1|0`, `doors=1|0`, `furn=1|0`, `floor=all|1|2|split`, `world=real-world|google-3d-tiles|lawn`, `parcel=1|0`, `fence=1|0`, `neighbors=1|0`, `light=1|0`, `shadows=1|0`, `int=1|0`, `date=YYYY-MM-DD`, `time=HH:MM`.
+  - Plan aliases: `?plan=v4` → `v1-base-floor1` (1 Floor), `?plan=v5` → `v5-option5` (2 Floors).
   - `critic=1` — hides the HUD overlay for clean automated captures.
 - **New Tab ↗ / Copy Link**: Captures the complete current view, rendering mode, toggles, world mode, and solar date/time into a shareable URL (or opens it directly in a new tab).
 - **Bookmark / Export ↓**: Save labeled plan + camera bookmarks in your browser or export the active `house-plan.json`.
@@ -86,7 +87,11 @@ Edit `public/plans/<snapshot-id>/house-plan.json` (or preview edits live via **L
     - **Speed Control**: Mouse wheel smoothly adjusts speed (`1.0–35.0 m/s`), `Shift` boosts 2.5×, `Alt` slows for precision.
   - **Interactive BEV Minimap**: Live viewpoint dot + directional FOV cone, true-North rotated compass rose, and live sun direction marker; click anywhere on the minimap to move/focus the camera.
 - **3D Distance Measure Tool (`M`)**: Click `Measure` (or press `M`), click Point 1 and Point 2 anywhere on walls, floors, ceilings, or furniture to measure exact 3D distances in meters & cm (hold `Shift` to lock to X/Y/Z axis; Orbit/Pan drag stays active; `Backspace`/`Delete` removes last; `Esc` exits).
-- **Hotkeys**: `1` Orbit · `2` First Person · `Tab` Walk/Fly · `M` Measure · `R` Reset View · `F` Toggle 3D Furniture · `X` Toggle X-Ray · `C` Toggle 3.0m Ceiling · `H` Toggle Control Panel.
+- **Multi-Floor Viewing (v5 — 2 Floors)**:
+  - **Floor Focus (`All` | `F1` | `F2` | `Split`)**: Full 2-story exterior, Ground Floor cutaway (`1`), Second Floor focus (`2` with Floor 2 CAD underlay at `y = +3.504m`), and animated exploded **Split** axonometric view (`4`, `+3.8m` separation with vertical guide lines). Auto-hides cleanly on 1-floor plans (v4).
+  - **Walkable Stairs & Floor-Aware BEV Minimap**: Walk right up the 20-step interior or exterior staircases onto Floor 2 in First Person Walk mode; toggle `F1 | F2` right inside the BEV Minimap (auto-syncs by camera altitude).
+  - **Void Cutouts & Slatted Pergolas**: Real Floor 2 stairwell & central patio slab cutouts plus slatted wooden West Garden & North Laundry pergolas.
+- **Hotkeys**: `1` F1 · `2` F2 · `3` All · `4` Split (on 2-floor plans) · `Tab` Walk/Fly · `M` Measure · `R` Reset View · `F` Toggle 3D Furniture · `X` Toggle X-Ray · `C` Toggle Ceiling/Roof · `H` Toggle Control Panel.
 
 ## GitHub Pages Deployment
 

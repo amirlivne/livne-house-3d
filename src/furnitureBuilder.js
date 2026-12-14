@@ -64,25 +64,45 @@ export class FurnitureBuilder {
     this.root = new THREE.Group();
     this.root.name = 'furnitureRoot';
 
+    this.floorContainers = {
+      1: new THREE.Group(),
+      2: new THREE.Group(),
+    };
+    this.floorContainers[1].name = 'furnitureFloor1';
+    this.floorContainers[2].name = 'furnitureFloor2';
+    this.root.add(this.floorContainers[1], this.floorContainers[2]);
+
     this.visible = true;
     this.renderMode = 'realistic';
     this.managedMeshes = [];
     this.sketchEdges = [];
+    this.floorElevations = { 1: 0, 2: 3.5 };
   }
 
   attachTo(parentGroup) {
-    if (this.root.parent !== parentGroup) {
-      parentGroup.add(this.root);
+    if (this.floorContainers[1].parent !== parentGroup) {
+      parentGroup.add(this.floorContainers[1]);
+    }
+  }
+
+  attachFloorGroups(floor1Parent, floor2Parent) {
+    if (floor1Parent && this.floorContainers[1].parent !== floor1Parent) {
+      floor1Parent.add(this.floorContainers[1]);
+    }
+    if (floor2Parent && this.floorContainers[2].parent !== floor2Parent) {
+      floor2Parent.add(this.floorContainers[2]);
     }
   }
 
   clear() {
-    while (this.root.children.length > 0) {
-      const child = this.root.children[0];
-      this.root.remove(child);
-      child.traverse((obj) => {
-        if (obj.geometry) obj.geometry.dispose();
-      });
+    for (const grp of Object.values(this.floorContainers)) {
+      while (grp.children.length > 0) {
+        const child = grp.children[0];
+        grp.remove(child);
+        child.traverse((obj) => {
+          if (obj.geometry) obj.geometry.dispose();
+        });
+      }
     }
     this.managedMeshes = [];
     this.sketchEdges = [];
@@ -121,6 +141,16 @@ export class FurnitureBuilder {
 
   build(planData) {
     this.clear();
+    this.floorElevations = { 1: 0, 2: 3.5 };
+    if (Array.isArray(planData?.meta?.floors)) {
+      for (const f of planData.meta.floors) {
+        const lvl = f.level ?? (f.id === 'floor2' ? 2 : 1);
+        if (Number.isFinite(f.elevation)) {
+          this.floorElevations[lvl] = Number(f.elevation);
+        }
+      }
+    }
+
     const items = Array.isArray(planData?.furniture) ? planData.furniture : [];
     for (const item of items) {
       if (!item || !item.kind) continue;
@@ -130,16 +160,33 @@ export class FurnitureBuilder {
     this.setVisible(this.visible);
   }
 
+  _getItemFloor(item) {
+    if (item.floor === 2 || item.floor === '2' || item.floor === 'floor2') return 2;
+    if (Number.isFinite(item.baseY) && item.baseY >= 2.5) return 2;
+    return 1;
+  }
+
+  _getItemBaseY(item) {
+    if (Number.isFinite(item.baseY)) return Number(item.baseY);
+    const fl = this._getItemFloor(item);
+    return this.floorElevations[fl] ?? 0;
+  }
+
+  _getItemContainer(item) {
+    const fl = this._getItemFloor(item);
+    return this.floorContainers[fl] || this.floorContainers[1];
+  }
+
   _createLocalGroup(item) {
     const g = new THREE.Group();
     g.name = item.id || item.kind;
     const [cx, cz] = Array.isArray(item.center) ? item.center : [0, 0];
-    const baseY = Number(item.baseY ?? 0);
+    const baseY = this._getItemBaseY(item);
     // rotationDeg: clockwise in top-down XZ plan -> negative Y rotation in Three.js
     const rotRad = -((Number(item.rotationDeg) || 0) * Math.PI) / 180;
     g.position.set(cx, baseY, cz);
     g.rotation.y = rotRad;
-    this.root.add(g);
+    this._getItemContainer(item).add(g);
     return g;
   }
 
@@ -192,6 +239,14 @@ export class FurnitureBuilder {
         return this._buildWasherDryer(item, w, d, h);
       case 'desk':
         return this._buildDesk(item, w, d, h);
+      case 'sofa':
+        return this._buildLSofa({ ...item, polygon: null }, w, d, h);
+      case 'bench':
+      case 'built_in_bench':
+        return this._buildBench(item, w, d, h);
+      case 'bathtub':
+      case 'tub':
+        return this._buildBathtub(item, w, d, h);
       default: {
         // Clean generic fallback box so unknown future kinds still render accurately
         const g = this._createLocalGroup(item);
@@ -210,7 +265,8 @@ export class FurnitureBuilder {
     if (Array.isArray(item.polygon) && item.polygon.length >= 4) {
       const g = new THREE.Group();
       g.name = item.id || 'l_sofa';
-      this.root.add(g);
+      g.position.y = this._getItemBaseY(item);
+      this._getItemContainer(item).add(g);
 
       // Subtle dark recessed plinth base
       const plinthGeo = extrudeXZPolygon(item.polygon, baseH);
@@ -454,7 +510,8 @@ export class FurnitureBuilder {
     if (Array.isArray(item.polygon) && item.polygon.length >= 3) {
       const g = new THREE.Group();
       g.name = item.id || 'kitchen_counter';
-      this.root.add(g);
+      g.position.y = this._getItemBaseY(item);
+      this._getItemContainer(item).add(g);
 
       const toeGeo = extrudeXZPolygon(item.polygon, toeH);
       this._addPart(g, toeGeo, 0, 0, 0, 'furn_metal_dark', { addEdges: false });
@@ -717,9 +774,32 @@ export class FurnitureBuilder {
     }
   }
 
+  _buildBench(item, w, d, h) {
+    const g = this._createLocalGroup(item);
+    const benchH = Math.min(0.55, Number(item.height) || 0.45);
+    const seatT = 0.06;
+    this._addPart(g, new THREE.BoxGeometry(w - 0.04, benchH - seatT, d - 0.04), 0, (benchH - seatT) * 0.5, 0, 'furn_cabinet');
+    this._addPart(g, new THREE.BoxGeometry(w, seatT, d), 0, benchH - seatT * 0.5, 0, 'furn_wood_oak');
+  }
+
+  _buildBathtub(item, w, d, h) {
+    const g = this._createLocalGroup(item);
+    const tubH = Math.min(0.62, Number(item.height) || 0.55);
+    const rim = 0.07;
+    // Outer ceramic tub surround + recessed basin floor
+    this._addPart(g, new THREE.BoxGeometry(w, 0.14, d), 0, 0.07, 0, 'furn_ceramic');
+    this._addPart(g, new THREE.BoxGeometry(w, tubH - 0.14, rim), 0, 0.14 + (tubH - 0.14) * 0.5, -d * 0.5 + rim * 0.5, 'furn_ceramic');
+    this._addPart(g, new THREE.BoxGeometry(w, tubH - 0.14, rim), 0, 0.14 + (tubH - 0.14) * 0.5, d * 0.5 - rim * 0.5, 'furn_ceramic');
+    this._addPart(g, new THREE.BoxGeometry(rim, tubH - 0.14, d - rim * 2), -w * 0.5 + rim * 0.5, 0.14 + (tubH - 0.14) * 0.5, 0, 'furn_ceramic');
+    this._addPart(g, new THREE.BoxGeometry(rim, tubH - 0.14, d - rim * 2), w * 0.5 - rim * 0.5, 0.14 + (tubH - 0.14) * 0.5, 0, 'furn_ceramic');
+    this._addPart(g, new THREE.CylinderGeometry(0.014, 0.016, 0.16, 8), -w * 0.36, tubH + 0.08, 0, 'furn_stainless', { addEdges: false });
+  }
+
   setVisible(visible) {
     this.visible = Boolean(visible);
-    this.root.visible = this.renderMode === 'critic-mask' ? false : this.visible;
+    const show = this.renderMode === 'critic-mask' ? false : this.visible;
+    this.floorContainers[1].visible = show;
+    this.floorContainers[2].visible = show;
   }
 
   applyRenderMode(mode) {
@@ -727,7 +807,8 @@ export class FurnitureBuilder {
     const isCritic = mode === 'critic-mask';
     const isSketch = mode === 'sketch';
 
-    this.root.visible = isCritic ? false : this.visible;
+    this.floorContainers[1].visible = isCritic ? false : this.visible;
+    this.floorContainers[2].visible = isCritic ? false : this.visible;
     if (isCritic) return;
 
     for (const mesh of this.managedMeshes) {
