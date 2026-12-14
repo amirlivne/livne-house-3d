@@ -288,6 +288,30 @@
     <div class="hud-toast" id="hud-toast" role="status" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="./src/main.js"></script>
+  <noscript>
+    <div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#101319;color:#f3f5f8;font-family:sans-serif;z-index:9999;padding:24px;text-align:center;">
+      <div>
+        <h2 style="margin-bottom:8px;">JavaScript is required</h2>
+        <p style="opacity:0.75;">Please enable JavaScript to view the Livne House 3D Architectural Model.</p>
+      </div>
+    </div>
+  </noscript>
+
+  <script>
+    window.__SHOW_LOAD_ERROR__ = function (detail) {
+      if (window.__HOUSE_APP__ || document.getElementById('boot-error-banner')) return;
+      var box = document.createElement('div');
+      box.id = 'boot-error-banner';
+      box.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(16,19,25,0.88);color:#f3f5f8;font-family:-apple-system,BlinkMacSystemFont,sans-serif;z-index:9999;padding:24px;text-align:center;';
+      box.innerHTML =
+        '<div style="max-width:420px;background:rgba(24,29,39,0.96);border:1px solid rgba(255,255,255,0.14);border-radius:14px;padding:20px 22px;box-shadow:0 16px 40px rgba(0,0,0,0.45);">' +
+        '<div style="font-size:15px;font-weight:650;margin-bottom:8px;">Unable to load 3D Viewer</div>' +
+        '<div style="font-size:12.5px;color:rgba(235,240,248,0.72);line-height:1.45;margin-bottom:14px;">' + (detail || 'A required module failed to load from the server.') + '</div>' +
+        '<button onclick="window.location.reload()" style="border:none;background:#3b82f6;color:#fff;font-weight:600;font-size:12.5px;padding:8px 16px;border-radius:8px;cursor:pointer;">Reload Page</button>' +
+        '</div>';
+      document.body.appendChild(box);
+    };
+  </script>
+  <script type="module" src="./src/main.js" onerror="window.__SHOW_LOAD_ERROR__('Failed to load viewer scripts from the local server. Try reloading the page.')"></script>
 </body>
 </html>
