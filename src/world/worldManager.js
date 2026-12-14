@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { AtmosphericSky } from './atmosphere.js';
 import { VineBorderFence } from './vineFence.js';
 import { NeighborHouses } from './neighborHouses.js';
+import { PropertyPathways } from './pathways.js';
 
 /**
  * Resolves subpath-safe candidate URLs for shared site-wide world assets under ./world/.
@@ -227,6 +228,8 @@ export class WorldManager {
     this.parcelOverlayVisible = true;
     this.fenceVisible = true;
     this.neighborsVisible = true;
+    this.pathwaysVisible = true;
+    this.underlayActive = false;
     this.opacity = 1.0;
 
     this.siteGeo = null;
@@ -266,11 +269,13 @@ export class WorldManager {
 
     this.vineFence = new VineBorderFence(renderer);
     this.neighborHouses = new NeighborHouses();
+    this.pathways = new PropertyPathways(renderer);
 
     this.root.add(
       this.realWorldGroup,
       this.tilesContainer,
       this.parcelGroup,
+      this.pathways.group,
       this.vineFence.group,
       this.neighborHouses.group
     );
@@ -301,6 +306,7 @@ export class WorldManager {
     if (renderer) {
       this.renderer = renderer;
       if (this.vineFence) this.vineFence.renderer = renderer;
+      if (this.pathways) this.pathways.renderer = renderer;
     }
     if (camera) this.camera = camera;
     if (planData) this.planData = planData;
@@ -320,6 +326,7 @@ export class WorldManager {
       await this.loadWorldAssets(explicitWorldBase);
       this._rebuildRealWorld();
       this._rebuildParcelOverlay();
+      this._rebuildPathways();
       this._rebuildVineFence();
       this._rebuildNeighborHouses();
       this._worldAssetsLoaded = true;
@@ -757,6 +764,19 @@ export class WorldManager {
   }
 
   /**
+   * Builds shared Mediterranean flagstone walkways, double driveway apron & east street frontage
+   * from public/world/site-geo.json `pathways[]`.
+   */
+  _rebuildPathways() {
+    if (!this.pathways) return;
+    this.pathways.build(this.siteGeo?.pathways || []);
+    this.pathways.setVisible(this.pathwaysVisible && this.worldMode !== 'google-3d-tiles');
+    this.pathways.setUnderlayActive(this.underlayActive);
+    this.pathways.setOpacity(this.opacity);
+    this.pathways.setRenderStyle(this.renderStyle);
+  }
+
+  /**
    * Builds the shared 1.50m x 0.30m climbing vine border fence directly from
    * public/world/site-geo.json's exact Gush 19959 · Helka 297 · Lot 4 parcel perimeter.
    */
@@ -1002,6 +1022,22 @@ export class WorldManager {
     return this.neighborsVisible;
   }
 
+  /**
+   * Notifies WorldManager whether a 2D CAD / Colored floor plan underlay is currently visible,
+   * automatically hiding 3D stone walkways/aprons so the 2D paper renders 100% cleanly.
+   */
+  setUnderlayActive(active) {
+    this.underlayActive = Boolean(active);
+    if (this.pathways) {
+      this.pathways.setUnderlayActive(this.underlayActive);
+    }
+  }
+
+  setPathwaysVisible(visible) {
+    this.pathwaysVisible = Boolean(visible);
+    this._applyState();
+  }
+
   setOpacity(opacity) {
     const val = THREE.MathUtils.clamp(Number(opacity), 0, 1);
     if (!Number.isFinite(val)) return;
@@ -1011,6 +1047,9 @@ export class WorldManager {
     }
     if (this.neighborHouses) {
       this.neighborHouses.setOpacity(val);
+    }
+    if (this.pathways) {
+      this.pathways.setOpacity(val);
     }
   }
 
@@ -1067,6 +1106,7 @@ export class WorldManager {
     this.root.visible = !isCritic;
     if (isCritic) {
       if (this.sky) this.sky.setRenderStyle('critic-mask');
+      if (this.pathways) this.pathways.setRenderStyle('critic-mask');
       if (this.vineFence) this.vineFence.setRenderStyle('critic-mask');
       if (this.neighborHouses) this.neighborHouses.setRenderStyle('critic-mask');
       return;
@@ -1080,6 +1120,16 @@ export class WorldManager {
     this.realWorldGroup.visible = showRealWorld;
     this.tilesContainer.visible = showTiles;
     this.parcelGroup.visible = this.parcelOverlayVisible;
+
+    // Shared Mediterranean flagstone walkways & east street frontage visible in Real World & Lawn
+    // (automatically hidden in google-3d-tiles, critic-mask, and whenever 2D underlay is ON)
+    if (this.pathways) {
+      const showPathways = this.pathwaysVisible && this.worldMode !== 'google-3d-tiles';
+      this.pathways.setVisible(showPathways);
+      this.pathways.setUnderlayActive(this.underlayActive);
+      this.pathways.setRenderStyle(this.renderStyle);
+      this.pathways.setOpacity(this.opacity);
+    }
 
     // Shared 1.5m vine border fence stays visible in Real World, 3D Tiles, AND Lawn modes
     if (this.vineFence) {
@@ -1180,6 +1230,9 @@ export class WorldManager {
       fenceMetrics: this.vineFence ? this.vineFence.getMetrics() : null,
       neighborsVisible: this.neighborsVisible,
       neighborSummary: this.neighborHouses ? this.neighborHouses.getSummary() : [],
+      pathwaysVisible: this.pathwaysVisible,
+      underlayActive: this.underlayActive,
+      pathwaySummary: this.pathways ? this.pathways.getSummary() : [],
       hasGoogleApiKey: Boolean(this.googleMapsApiKey),
       tilesStatus: this.getTilesStatus(),
       osmStats: this.osmContext?.stats || null,
@@ -1191,6 +1244,10 @@ export class WorldManager {
     this._clearGroup(this.terrainGroup);
     this._clearGroup(this.osmGroup);
     this._clearGroup(this.parcelGroup);
+    if (this.pathways) {
+      this.pathways.dispose();
+      this.pathways = null;
+    }
     if (this.vineFence) {
       this.vineFence.dispose();
       this.vineFence = null;

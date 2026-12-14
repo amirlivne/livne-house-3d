@@ -1637,13 +1637,13 @@
       "height": 3.0,
       "openings": [
         {
-          "id": "o_f2_roof_terrace_door",
-          "kind": "sliding_door",
+          "id": "o_f2_stairwell_e_win",
+          "kind": "window",
           "offsetAlongWall": 0.3513,
           "width": 1.1007,
-          "sillHeight": 0.0,
-          "height": 2.35,
-          "swing": "sliding"
+          "sillHeight": 0.9,
+          "height": 1.5,
+          "swing": "none"
         }
       ]
     },
@@ -1664,13 +1664,13 @@
       "height": 3.0,
       "openings": [
         {
-          "id": "o_f2_hallway_s_win",
-          "kind": "window",
+          "id": "o_f2_roof_terrace_door",
+          "kind": "sliding_door",
           "offsetAlongWall": 0.0974,
           "width": 1.2023,
-          "sillHeight": 0.9,
-          "height": 1.45,
-          "swing": "none"
+          "sillHeight": 0.0,
+          "height": 2.35,
+          "swing": "sliding"
         }
       ]
     },

@@ -415,6 +415,7 @@ class LivneHouseApp {
     this.worldManager.setParcelOverlayVisible(this.state.parcelVisible);
     this.worldManager.setFenceVisible?.(this.state.fenceVisible);
     this.worldManager.setNeighborsVisible?.(this.state.neighborsVisible);
+    this.worldManager.setUnderlayActive?.(this.state.planUnderlay !== 'none');
     this.worldManager.setOpacity?.(this.state.opacity);
     this.worldManager.setRenderStyle(this.state.renderMode);
     this.worldManager.updateSun(this.lighting.getSolarInfo());
@@ -790,6 +791,7 @@ class LivneHouseApp {
     }
     this.state.planUnderlay = normalized;
     this.houseBuilder.setUnderlayMode(normalized);
+    this.worldManager?.setUnderlayActive?.(normalized !== 'none');
     this.hud.syncState(this.state);
     this.renderOnce();
   }

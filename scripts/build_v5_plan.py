@@ -454,16 +454,17 @@ def build_floor2_walls():
     walls.append(v_wall(
         "f2_w_stairwell_east", "exterior", -1.3786, 1.7710, -0.4025, -0.1528,
         openings=[
-            {"id": "o_f2_roof_terrace_door", "kind": "sliding_door", "a": -1.0273, "b": 0.0734, "sillHeight": 0.0, "height": 2.35, "swing": "sliding"},
+            {"id": "o_f2_stairwell_e_win", "kind": "window", "a": -1.0273, "b": 0.0734, "sillHeight": 0.90, "height": 1.50, "swing": "none"},
         ],
         floor=2,
     ))
 
     # 4. Floor 2 Hallway South Wall & Clinic West Exterior Wall (Comp 2 + Comp 3)
+    #    Directly south of the +3.50 landing / step 20 sits the upper-porch exit door ("אופציה ליציאה למרפסת גג")
     walls.append(h_wall(
         "f2_w_hallway_south", "exterior", -0.1528, 4.1949, -1.3786, -1.1289,
         openings=[
-            {"id": "o_f2_hallway_s_win", "kind": "window", "a": -0.0554, "b": 1.1469, "sillHeight": 0.90, "height": 1.45, "swing": "none"},
+            {"id": "o_f2_roof_terrace_door", "kind": "sliding_door", "a": -0.0554, "b": 1.1469, "sillHeight": 0.0, "height": 2.35, "swing": "sliding"},
         ],
         floor=2,
     ))
