@@ -18,6 +18,11 @@ export class HudController {
     this.els = {
       hudRoot: document.getElementById('hud-root'),
       statusBadge: document.getElementById('plan-status-badge'),
+      floorTopbar: document.getElementById('floor-topbar'),
+      btnTopFloor1: document.getElementById('btn-top-floor-1'),
+      btnTopFloor2: document.getElementById('btn-top-floor-2'),
+      btnTopFloorAll: document.getElementById('btn-top-floor-all'),
+      btnTopFloorSplit: document.getElementById('btn-top-floor-split'),
       btnNavOrbit: document.getElementById('btn-nav-orbit'),
       btnNavWalk: document.getElementById('btn-nav-walk'),
       fpSubmodeGroup: document.getElementById('fp-submode-group'),
@@ -258,24 +263,36 @@ export class HudController {
     this.els.btnSolid.classList.toggle('active', pct >= 99);
 
     // Plan Underlay
+    const hasColored = state.hasColoredUnderlay !== false;
     this.els.btnPlanCad.classList.toggle('active', state.planUnderlay === 'cad');
-    this.els.btnPlanColored.classList.toggle('active', state.planUnderlay === 'colored');
+    this.els.btnPlanColored.classList.toggle('active', state.planUnderlay === 'colored' && hasColored);
+    this.els.btnPlanColored.disabled = !hasColored;
+    this.els.btnPlanColored.classList.toggle('disabled', !hasColored);
+    this.els.btnPlanColored.title = hasColored
+      ? 'Show colored presentation floor plan underlay'
+      : 'Colored plan underlay is not available for this snapshot (use CAD)';
     this.els.btnPlanNone.classList.toggle('active', state.planUnderlay === 'none');
 
     // Multi-Floor Focus Controls (auto-hidden on 1-floor plans like v4)
     const isMultiFloor = (state.floorCount || 1) >= 2;
+    this.els.floorTopbar?.classList.toggle('hidden', !isMultiFloor);
     this.els.floorFocusSection?.classList.toggle('hidden', !isMultiFloor);
     this.els.minimapFloorToggle?.classList.toggle('hidden', !isMultiFloor);
 
     if (isMultiFloor) {
       const fv = state.floorView || 'all';
+      this.els.btnTopFloor1?.classList.toggle('active', fv === '1');
+      this.els.btnTopFloor2?.classList.toggle('active', fv === '2');
+      this.els.btnTopFloorAll?.classList.toggle('active', fv === 'all');
+      this.els.btnTopFloorSplit?.classList.toggle('active', fv === 'split');
+
       this.els.btnFloorAll?.classList.toggle('active', fv === 'all');
       this.els.btnFloor1?.classList.toggle('active', fv === '1');
       this.els.btnFloor2?.classList.toggle('active', fv === '2');
       this.els.btnFloorSplit?.classList.toggle('active', fv === 'split');
       if (this.els.floorFocusReadout) {
-        const labels = { all: 'All (2F)', '1': 'Floor 1', '2': 'Floor 2', split: 'Exploded' };
-        this.els.floorFocusReadout.textContent = labels[fv] || 'All (2F)';
+        const labels = { all: 'Both (2F)', '1': 'Floor 1', '2': 'Floor 2', split: 'Split' };
+        this.els.floorFocusReadout.textContent = labels[fv] || 'Both (2F)';
       }
       const mmFl = state.minimapFloor === 2 ? 2 : 1;
       this.els.btnMmF1?.classList.toggle('active', mmFl === 1);
@@ -468,10 +485,19 @@ export class HudController {
     this.els.btnSolid.addEventListener('click', () => this.app.setOpacity(1.0));
 
     this.els.btnPlanCad.addEventListener('click', () => this.app.setPlanUnderlay('cad'));
-    this.els.btnPlanColored.addEventListener('click', () => this.app.setPlanUnderlay('colored'));
+    this.els.btnPlanColored.addEventListener('click', () => {
+      if (!this.els.btnPlanColored.disabled) {
+        this.app.setPlanUnderlay('colored');
+      }
+    });
     this.els.btnPlanNone.addEventListener('click', () => this.app.setPlanUnderlay('none'));
 
-    // Multi-Floor Focus controls
+    // Multi-Floor Focus controls (top-center pill + side-panel selector synced 1:1)
+    this.els.btnTopFloor1?.addEventListener('click', () => this.app.setFloorView('1', { immediate: false }));
+    this.els.btnTopFloor2?.addEventListener('click', () => this.app.setFloorView('2', { immediate: false }));
+    this.els.btnTopFloorAll?.addEventListener('click', () => this.app.setFloorView('all', { immediate: false }));
+    this.els.btnTopFloorSplit?.addEventListener('click', () => this.app.setFloorView('split', { immediate: false }));
+
     this.els.btnFloorAll?.addEventListener('click', () => this.app.setFloorView('all', { immediate: false }));
     this.els.btnFloor1?.addEventListener('click', () => this.app.setFloorView('1', { immediate: false }));
     this.els.btnFloor2?.addEventListener('click', () => this.app.setFloorView('2', { immediate: false }));

@@ -88,10 +88,11 @@ Edit `public/plans/<snapshot-id>/house-plan.json` (or preview edits live via **L
   - **Interactive BEV Minimap**: Live viewpoint dot + directional FOV cone, true-North rotated compass rose, and live sun direction marker; click anywhere on the minimap to move/focus the camera.
 - **3D Distance Measure Tool (`M`)**: Click `Measure` (or press `M`), click Point 1 and Point 2 anywhere on walls, floors, ceilings, or furniture to measure exact 3D distances in meters & cm (hold `Shift` to lock to X/Y/Z axis; Orbit/Pan drag stays active; `Backspace`/`Delete` removes last; `Esc` exits).
 - **Multi-Floor Viewing (v5 — 2 Floors)**:
-  - **Floor Focus (`All` | `F1` | `F2` | `Split`)**: Full 2-story exterior, Ground Floor cutaway (`1`), Second Floor focus (`2` with Floor 2 CAD underlay at `y = +3.504m`), and animated exploded **Split** axonometric view (`4`, `+3.8m` separation with vertical guide lines). Auto-hides cleanly on 1-floor plans (v4).
+  - **Top-Center & Side-Panel Floor Toggle (`Floor 1` | `Floor 2` | `Both` | `Split`)**: Prominent top-center pill (auto-shown on multi-floor plans, auto-hidden on 1-floor v4) synced 1:1 with the side-panel **Floor Focus** control: **Floor 1** (`1`, Ground Floor only), **Floor 2** (`2`, isolated Second Floor with Floor 1 cleanly hidden), **Both** (`3`, full 2-story stack), and animated exploded **Split** (`4`, `+3.8m` separation with vertical guide lines).
+  - **Per-Floor CAD Underlay**: When **CAD** underlay is enabled, **Floor 1** shows `plan-cad-f1.png` (`y = 0.004m`), **Floor 2** shows full white-paper `plan-cad-f2.png` (`y = +3.504m`), and **Both** & **Split** display **BOTH** floors' CAD plans simultaneously using a crisp transparent-paper Floor 2 overlay (near-white paper keyed smoothly to alpha = 0 so dark walls, red envelope, blue `297` parcel lines, and CM dimensions appear razor-sharp on Floor 2 without blocking Floor 1 underneath).
   - **Walkable Stairs & Floor-Aware BEV Minimap**: Walk right up the 20-step interior or exterior staircases onto Floor 2 in First Person Walk mode; toggle `F1 | F2` right inside the BEV Minimap (auto-syncs by camera altitude).
   - **Void Cutouts & Slatted Pergolas**: Real Floor 2 stairwell & central patio slab cutouts plus slatted wooden West Garden & North Laundry pergolas.
-- **Hotkeys**: `1` F1 · `2` F2 · `3` All · `4` Split (on 2-floor plans) · `Tab` Walk/Fly · `M` Measure · `R` Reset View · `F` Toggle 3D Furniture · `X` Toggle X-Ray · `C` Toggle Ceiling/Roof · `H` Toggle Control Panel.
+- **Hotkeys**: `1` Floor 1 · `2` Floor 2 · `3` Both · `4` Split (on 2-floor plans) · `Tab` Walk/Fly · `M` Measure · `R` Reset View · `F` Toggle 3D Furniture · `X` Toggle X-Ray · `C` Toggle Ceiling/Roof · `H` Toggle Control Panel.
 
 ## GitHub Pages Deployment
 

@@ -69,6 +69,7 @@ class LivneHouseApp {
       measurementCount: 0,
       opacity: 1.0,
       planUnderlay: 'none',
+      hasColoredUnderlay: true,
       furnitureVisible: true,
       ceilingVisible: false,
       ceilingManualOverride: false,
@@ -325,8 +326,11 @@ class LivneHouseApp {
     }
 
     const floorParam = p.get('floor');
-    if (floorParam && ['all', '1', '2', 'split'].includes(floorParam.trim().toLowerCase())) {
-      this.setFloorView(floorParam.trim().toLowerCase(), { immediate: true });
+    if (floorParam) {
+      const fKey = floorParam.trim().toLowerCase();
+      if (['all', 'both', '1', '2', 'split'].includes(fKey)) {
+        this.setFloorView(fKey === 'both' ? 'all' : fKey, { immediate: true });
+      }
     }
 
     const style = p.get('style');
@@ -678,6 +682,7 @@ class LivneHouseApp {
     this.lighting.configureForPlan(data);
     this.houseBuilder.build(data);
     this.state.floorCount = this.houseBuilder.floorCount;
+    this.state.hasColoredUnderlay = this.houseBuilder.hasColoredUnderlay();
     if (this.state.floorCount < 2) {
       this.state.floorView = 'all';
       this.state.minimapFloor = 1;
@@ -717,7 +722,11 @@ class LivneHouseApp {
       : `First Floor · ${ceilH}m Ceiling (Mock Preview)`;
     this.hud.setPlanSubtitle(subtitle);
 
-    await this.houseBuilder.loadPlanTextures(data, basePath);
+    const texStatus = await this.houseBuilder.loadPlanTextures(data, basePath);
+    this.state.hasColoredUnderlay = Boolean(texStatus.colored) || this.houseBuilder.hasColoredUnderlay();
+    if (this.state.planUnderlay === 'colored' && !this.state.hasColoredUnderlay) {
+      this.state.planUnderlay = 'cad';
+    }
 
     if (preserveCamera && prevPos && prevTarget) {
       if (prevViewMode === 'ortho-bev') {
@@ -775,7 +784,10 @@ class LivneHouseApp {
   }
 
   setPlanUnderlay(mode) {
-    const normalized = mode === 'cad' || mode === 'colored' ? mode : 'none';
+    let normalized = mode === 'cad' || mode === 'colored' ? mode : 'none';
+    if (normalized === 'colored' && this.planData && !this.state.hasColoredUnderlay) {
+      normalized = 'cad';
+    }
     this.state.planUnderlay = normalized;
     this.houseBuilder.setUnderlayMode(normalized);
     this.hud.syncState(this.state);
@@ -791,7 +803,8 @@ class LivneHouseApp {
 
   setFloorView(mode, { immediate = true } = {}) {
     const allowed = ['all', '1', '2', 'split'];
-    const key = String(mode ?? 'all').toLowerCase();
+    const raw = String(mode ?? 'all').trim().toLowerCase();
+    const key = raw === 'both' ? 'all' : raw;
     const normalized = this.state.floorCount >= 2 && allowed.includes(key) ? key : 'all';
     this.state.floorView = normalized;
     this.houseBuilder.setFloorView(normalized, { immediate });
@@ -957,25 +970,27 @@ class LivneHouseApp {
   _sampleWalkSurfaceHeight(x, z, currentFootY = 0) {
     const footY = Number.isFinite(currentFootY) ? currentFootY : 0;
 
-    // 1. Check reachable stair steps (interior & exterior staircases)
-    const stairs = this.planData?.stairs || [];
-    let bestStepElev = null;
-    for (const stair of stairs) {
-      const steps = stair.steps || [];
-      for (const step of steps) {
-        if (!Array.isArray(step.polygon) || step.polygon.length < 3) continue;
-        const elev = Number(step.elevation ?? 0);
-        // Prevent teleporting through cantilevered upper flights when walking underneath
-        if (elev - footY > 0.95 || footY - elev > 1.25) continue;
-        if (pointInPolygonXZ(x, z, step.polygon)) {
-          if (bestStepElev === null || elev > bestStepElev) {
-            bestStepElev = elev;
+    // 1. Check reachable stair steps (interior & exterior staircases — skip when Floor 1 is isolated-hidden in F2 mode)
+    if (this.state.floorView !== '2') {
+      const stairs = this.planData?.stairs || [];
+      let bestStepElev = null;
+      for (const stair of stairs) {
+        const steps = stair.steps || [];
+        for (const step of steps) {
+          if (!Array.isArray(step.polygon) || step.polygon.length < 3) continue;
+          const elev = Number(step.elevation ?? 0);
+          // Prevent teleporting through cantilevered upper flights when walking underneath
+          if (elev - footY > 0.95 || footY - elev > 1.25) continue;
+          if (pointInPolygonXZ(x, z, step.polygon)) {
+            if (bestStepElev === null || elev > bestStepElev) {
+              bestStepElev = elev;
+            }
           }
         }
       }
-    }
-    if (bestStepElev !== null) {
-      return bestStepElev;
+      if (bestStepElev !== null) {
+        return bestStepElev;
+      }
     }
 
     // 2. Check accessible Floor 2 slabs when user is at Floor 2 height (or stepping off top stairs)

@@ -192,8 +192,8 @@ export class HouseBuilder {
     this.hideInCriticMeshes = [];
 
     this.underlayTextures = {
-      1: { cad: null, colored: null },
-      2: { cad: null, colored: null },
+      1: { cad: null, cadTransparent: null, colored: null },
+      2: { cad: null, cadTransparent: null, colored: null },
     };
     this.underlayMeshes = { 1: null, 2: null };
     this.splitGuidesGroup = null;
@@ -431,6 +431,78 @@ export class HouseBuilder {
   }
 
   /**
+   * Derives a crisp transparent-paper CanvasTexture from a white-paper CAD plan PNG:
+   * smoothly keys near-white paper pixels (min(r,g,b) > 235) to alpha = 0 with an
+   * anti-aliased edge ramp and white un-matting so dark walls, red envelope, blue 297
+   * parcel lines, and CM dimensions render razor-sharp over Floor 1 without blocking it.
+   */
+  _createTransparentPaperTexture(sourceTex, maxAniso = 8) {
+    const img = sourceTex?.image;
+    if (!img || !img.width || !img.height) return null;
+
+    try {
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return null;
+
+      ctx.drawImage(img, 0, 0, w, h);
+      const imageData = ctx.getImageData(0, 0, w, h);
+      const data = imageData.data;
+
+      const HIGH_CUTOFF = 235; // min(r,g,b) > 235 => alpha = 0 (transparent paper)
+      const LOW_SOLID = 200;   // min(r,g,b) <= 200 => alpha = 255 (100% opaque CAD ink)
+      const SPAN = HIGH_CUTOFF - LOW_SOLID;
+
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
+
+        if (minC > HIGH_CUTOFF) {
+          // Neutral dark RGB under alpha=0 prevents white halo bleed during mipmap/bilinear filtering
+          data[i] = 42;
+          data[i + 1] = 42;
+          data[i + 2] = 42;
+          data[i + 3] = 0;
+        } else if (minC > LOW_SOLID) {
+          const t = (HIGH_CUTOFF - minC) / SPAN; // 0..1 smooth anti-aliased edge ramp
+          const inv = 1 - t;
+          const denom = t > 0.25 ? t : 0.25;
+          data[i] = Math.max(0, Math.min(255, Math.round((r - inv * 255) / denom)));
+          data[i + 1] = Math.max(0, Math.min(255, Math.round((g - inv * 255) / denom)));
+          data[i + 2] = Math.max(0, Math.min(255, Math.round((b - inv * 255) / denom)));
+          data[i + 3] = Math.round(t * 255);
+        } else {
+          data[i + 3] = 255;
+        }
+      }
+
+      ctx.putImageData(imageData, 0, 0);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = maxAniso;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = true;
+      tex.needsUpdate = true;
+      return tex;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  hasColoredUnderlay() {
+    if (this.underlayTextures[1]?.colored || this.underlayTextures[2]?.colored) return true;
+    return this.floorsMeta.some((fm) => Boolean(fm.coloredUrl));
+  }
+
+  /**
    * Preloads CAD and Colored floor plan textures for every floor so underlay toggling is instant.
    */
   async loadPlanTextures(planData, planBasePath = './plans') {
@@ -468,8 +540,9 @@ export class HouseBuilder {
     // Dispose previous textures cleanly
     for (const lvl of [1, 2]) {
       if (this.underlayTextures[lvl]?.cad) this.underlayTextures[lvl].cad.dispose();
+      if (this.underlayTextures[lvl]?.cadTransparent) this.underlayTextures[lvl].cadTransparent.dispose();
       if (this.underlayTextures[lvl]?.colored) this.underlayTextures[lvl].colored.dispose();
-      this.underlayTextures[lvl] = { cad: null, colored: null };
+      this.underlayTextures[lvl] = { cad: null, cadTransparent: null, colored: null };
     }
 
     const tasks = this.floorsMeta.map(async (fm) => {
@@ -477,7 +550,13 @@ export class HouseBuilder {
         loadOne(fm.cadUrl),
         loadOne(fm.coloredUrl),
       ]);
-      this.underlayTextures[fm.level] = { cad: cadTex, colored: coloredTex };
+      const cadTransparent =
+        fm.level >= 2 && cadTex ? this._createTransparentPaperTexture(cadTex, maxAniso) : null;
+      this.underlayTextures[fm.level] = {
+        cad: cadTex,
+        cadTransparent,
+        colored: coloredTex,
+      };
     });
 
     await Promise.all(tasks);
@@ -487,6 +566,7 @@ export class HouseBuilder {
       cad: Boolean(this.underlayTextures[1]?.cad),
       colored: Boolean(this.underlayTextures[1]?.colored),
       floor2Cad: Boolean(this.underlayTextures[2]?.cad),
+      floor2CadTransparent: Boolean(this.underlayTextures[2]?.cadTransparent),
     };
   }
 
@@ -1424,8 +1504,10 @@ export class HouseBuilder {
   }
 
   setFloorView(mode, { immediate = false } = {}) {
+    const raw = String(mode ?? 'all').trim().toLowerCase();
+    const mapped = raw === 'both' ? 'all' : raw;
     const allowed = ['all', '1', '2', 'split'];
-    const normalized = this.floorCount >= 2 && allowed.includes(String(mode)) ? String(mode) : 'all';
+    const normalized = this.floorCount >= 2 && allowed.includes(mapped) ? mapped : 'all';
     this.floorView = normalized;
     this.applyFloorViewState({ immediate });
   }
@@ -1451,8 +1533,9 @@ export class HouseBuilder {
     }
 
     const isMulti = this.floorCount >= 2;
+    const showF1 = !isMulti || this.floorView !== '2';
     const showF2 = isMulti && this.floorView !== '1';
-    this.floorGroups[1].container.visible = true;
+    this.floorGroups[1].container.visible = showF1;
     this.floorGroups[2].container.visible = showF2;
 
     this._splitTargetY = isMulti && this.floorView === 'split' ? SPLIT_OFFSET_Y : 0;
@@ -1537,30 +1620,44 @@ export class HouseBuilder {
 
     if (this.renderMode === 'critic-mask' || normalized === 'none') return;
 
-    const applyTex = (mesh, level) => {
+    const applyTex = (mesh, level, { transparentPaper = false } = {}) => {
       if (!mesh) return false;
       const bank = this.underlayTextures[level] || {};
-      // For Floor 2 (which has CAD plan only), fallback gracefully to CAD when 'colored' is selected
-      const tex =
-        normalized === 'cad'
-          ? bank.cad
-          : bank.colored || (level === 2 ? bank.cad : null);
-      if (tex) {
-        mesh.material.map = tex;
-        mesh.material.needsUpdate = true;
-        mesh.visible = true;
-        return true;
+      const useTransparent = transparentPaper && Boolean(bank.cadTransparent);
+
+      let tex = null;
+      if (normalized === 'cad') {
+        tex = useTransparent ? bank.cadTransparent : bank.cad;
+      } else {
+        tex = bank.colored || (level === 2 ? (useTransparent ? bank.cadTransparent : bank.cad) : null);
       }
-      return false;
+
+      if (!tex) return false;
+
+      const isTransparentTex = tex === bank.cadTransparent;
+      mesh.material.map = tex;
+      mesh.material.transparent = isTransparentTex;
+      mesh.material.alphaTest = isTransparentTex ? 0.02 : 0;
+      mesh.material.depthWrite = !isTransparentTex;
+      mesh.renderOrder = isTransparentTex ? 3 : 1;
+      mesh.material.needsUpdate = true;
+      mesh.visible = true;
+      return true;
     };
 
-    if (this.floorCount >= 2 && this.floorView === '2') {
-      if (!applyTex(m2, 2)) applyTex(m1, 1);
-    } else if (this.floorCount >= 2 && this.floorView === 'split') {
-      applyTex(m1, 1);
-      applyTex(m2, 2);
+    if (this.floorCount >= 2) {
+      if (this.floorView === '1') {
+        applyTex(m1, 1, { transparentPaper: false });
+      } else if (this.floorView === '2') {
+        applyTex(m2, 2, { transparentPaper: false });
+      } else {
+        // Both ('all') and Exploded ('split'): show CAD on BOTH floors simultaneously —
+        // full Floor 1 CAD at y = 0.004m + transparent-paper Floor 2 CAD at y = 3.504m (lifting with F2 in Split)
+        applyTex(m1, 1, { transparentPaper: false });
+        applyTex(m2, 2, { transparentPaper: true });
+      }
     } else {
-      applyTex(m1, 1);
+      applyTex(m1, 1, { transparentPaper: false });
     }
   }
 
