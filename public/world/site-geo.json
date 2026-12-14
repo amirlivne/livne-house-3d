@@ -4042,5 +4042,31 @@
         ]
       ]
     }
+  ],
+  "fenceOpenings": [
+    {
+      "id": "ne_stairs_walkway",
+      "label": "NE Walkway (Exterior Stairs / Floor 2)",
+      "edge": 1,
+      "edgeName": "east",
+      "tStart": 0.015,
+      "tEnd": 0.0725,
+      "zStart": -9.483,
+      "zEnd": -8.333,
+      "widthM": 1.15,
+      "source": "v4 & v5 Floor 1 CAD PDFs (aligned flush to inner face of 0.30m North vine hedge)"
+    },
+    {
+      "id": "se_main_entrance_driveway",
+      "label": "Main Entrance & Driveway (Parking)",
+      "edge": 1,
+      "edgeName": "east",
+      "tStart": 0.6207,
+      "tEnd": 0.9308,
+      "zStart": 2.63,
+      "zEnd": 8.832,
+      "widthM": 6.2,
+      "source": "v4 & v5 Floor 1 CAD PDFs (1.20m pedestrian entrance Z=[+2.630..+3.832] + contiguous 5.00m double driveway Z=[+3.832..+8.832])"
+    }
   ]
 }

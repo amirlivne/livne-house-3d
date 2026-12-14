@@ -771,7 +771,8 @@ export class WorldManager {
         [13.0573, 10.2164],
         [-11.9363, 10.2164],
       ];
-    this.vineFence.build(parcelPts);
+    const openings = this.siteGeo?.fenceOpenings || [];
+    this.vineFence.build(parcelPts, openings);
     this.vineFence.setVisible(this.fenceVisible);
     this.vineFence.setOpacity(this.opacity);
     this.vineFence.setRenderStyle(this.renderStyle);

@@ -298,8 +298,17 @@ function computeInwardOffsetPolygon(outerPts, width) {
 /**
  * Builds a single mitered hedge wall segment geometry with exact world-metric UVs on all exposed faces.
  * outerA -> outerB lies exactly on the parcel perimeter; innerA -> innerB lies 0.30m inside.
+ * When `capStart` or `capEnd` is true (an opening jamb cut), adds a clean vine end-cap quad.
  */
-function createMiteredHedgeSegmentGeometry(outerA, outerB, innerA, innerB, height, tileM = 1.35) {
+function createMiteredHedgeSegmentGeometry(
+  outerA,
+  outerB,
+  innerA,
+  innerB,
+  height,
+  tileM = 1.35,
+  { capStart = false, capEnd = false } = {}
+) {
   const positions = [];
   const uvs = [];
   const indices = [];
@@ -353,6 +362,28 @@ function createMiteredHedgeSegmentGeometry(outerA, outerB, innerA, innerB, heigh
     [outerB[0], height, outerB[1]],
     0, vW, 0, uOuter
   );
+
+  // Start opening jamb end-cap (outward normal pointing -edgeDir, into the opening)
+  if (capStart) {
+    pushQuad(
+      [outerA[0], 0, outerA[1]],
+      [innerA[0], 0, innerA[1]],
+      [innerA[0], height, innerA[1]],
+      [outerA[0], height, outerA[1]],
+      0, vW, 0, vH
+    );
+  }
+
+  // End opening jamb end-cap (outward normal pointing +edgeDir, into the opening)
+  if (capEnd) {
+    pushQuad(
+      [innerB[0], 0, innerB[1]],
+      [outerB[0], 0, outerB[1]],
+      [outerB[0], height, outerB[1]],
+      [innerB[0], height, innerB[1]],
+      0, vW, 0, vH
+    );
+  }
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -445,9 +476,11 @@ export class VineBorderFence {
   }
 
   /**
-   * Builds the full 4-sided 1.50m x 0.30m climbing vine hedge along `parcelPoints` ([[x,z],...]).
+   * Builds the full 4-sided 1.50m x 0.30m climbing vine hedge along `parcelPoints` ([[x,z],...]),
+   * cleanly splitting around any `openings` (e.g. East NE stairs path & main entrance/driveway)
+   * with trimmed vine jamb end-caps and architectural gate-post piers.
    */
-  build(parcelPoints) {
+  build(parcelPoints, openings = []) {
     this.clear();
     if (!Array.isArray(parcelPoints) || parcelPoints.length < 3) return;
 
@@ -473,56 +506,242 @@ export class VineBorderFence {
       polygonOffsetUnits: 1,
       side: THREE.DoubleSide,
     });
+    const gatePostRealisticMat = new THREE.MeshStandardMaterial({
+      color: 0x2d3035, // Slim dark architectural bronze-charcoal metal post
+      roughness: 0.44,
+      metalness: 0.52,
+    });
+    const gatePostCapRealisticMat = new THREE.MeshStandardMaterial({
+      color: 0x3b3f46,
+      roughness: 0.38,
+      metalness: 0.58,
+    });
+    const gatePostSketchMat = new THREE.MeshBasicMaterial({
+      color: 0x9aa4ad,
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1,
+    });
     const sketchEdgeMat = new THREE.LineBasicMaterial({
       color: 0x4b5e49,
       transparent: true,
       opacity: 0.72,
     });
-    this._realisticMats.push(coreRealisticMat);
-    this._sketchMats.push(coreSketchMat);
+    this._realisticMats.push(coreRealisticMat, gatePostRealisticMat, gatePostCapRealisticMat);
+    this._sketchMats.push(coreSketchMat, gatePostSketchMat);
 
-    // 2. Build 4 mitered core hedge walls flush inside parcel edges
+    // 1b. Resolve and normalize openings per parcel edge (0=N, 1=E, 2=S, 3=W)
+    const openingsByEdge = Array.from({ length: n }, () => []);
+    const resolvedOpenings = [];
+    const edgeNameMap = { north: 0, east: 1, south: 2, west: 3 };
+
+    if (Array.isArray(openings)) {
+      for (const raw of openings) {
+        if (!raw) continue;
+        let edgeIdx = Number.isInteger(raw.edge) ? raw.edge : edgeNameMap[String(raw.edge || '').toLowerCase()];
+        if (!Number.isInteger(edgeIdx) || edgeIdx < 0 || edgeIdx >= n) continue;
+
+        const oA = outerPts[edgeIdx];
+        const oB = outerPts[(edgeIdx + 1) % n];
+        const edgeLen = lines[edgeIdx].len;
+
+        let t0 = Number(raw.tStart);
+        let t1 = Number(raw.tEnd);
+        if (!Number.isFinite(t0) || !Number.isFinite(t1)) {
+          // Project zStart/zEnd along edge Z span when parametric t is not given
+          const dz = oB[1] - oA[1];
+          if (Math.abs(dz) > 1e-4 && Number.isFinite(Number(raw.zStart)) && Number.isFinite(Number(raw.zEnd))) {
+            t0 = (Number(raw.zStart) - oA[1]) / dz;
+            t1 = (Number(raw.zEnd) - oA[1]) / dz;
+          } else {
+            continue;
+          }
+        }
+        if (t0 > t1) [t0, t1] = [t1, t0];
+        t0 = Math.max(0.0, Math.min(1.0, t0));
+        t1 = Math.max(0.0, Math.min(1.0, t1));
+        if (t1 - t0 < 0.01) continue;
+
+        const zStart = oA[1] + (oB[1] - oA[1]) * t0;
+        const zEnd = oA[1] + (oB[1] - oA[1]) * t1;
+        const entry = {
+          id: raw.id || `opening_${edgeIdx}_${openingsByEdge[edgeIdx].length}`,
+          label: raw.label || 'Passage Opening',
+          edge: edgeIdx,
+          tStart: Number(t0.toFixed(5)),
+          tEnd: Number(t1.toFixed(5)),
+          zStart: Number(Math.min(zStart, zEnd).toFixed(3)),
+          zEnd: Number(Math.max(zStart, zEnd).toFixed(3)),
+          widthM: Number(((t1 - t0) * edgeLen).toFixed(3)),
+        };
+        openingsByEdge[edgeIdx].push(entry);
+        resolvedOpenings.push(entry);
+      }
+    }
+
+    // 2. Split each parcel edge around openings into solid sub-segments with perpendicular jambs
+    const solidSegments = [];
+    const gateJambs = [];
     let totalPerimeter = 0;
+    let totalSolidLength = 0;
     const edgeLengths = [];
+
     for (let i = 0; i < n; i++) {
       const oA = outerPts[i];
       const oB = outerPts[(i + 1) % n];
       const iA = innerPts[i];
       const iB = innerPts[(i + 1) % n];
-      const len = Math.hypot(oB[0] - oA[0], oB[1] - oA[1]);
+      const line = lines[i];
+      const len = line.len;
       totalPerimeter += len;
       edgeLengths.push(Number(len.toFixed(3)));
 
-      const segGeo = createMiteredHedgeSegmentGeometry(oA, oB, iA, iB, this.height, 1.35);
-      const mesh = new THREE.Mesh(segGeo, coreRealisticMat);
-      mesh.name = `vineFenceSegment_${i}`;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      mesh.userData = { realisticMat: coreRealisticMat, sketchMat: coreSketchMat };
+      // Sort & merge any overlapping opening intervals on edge i
+      const sortedOps = [...openingsByEdge[i]].sort((a, b) => a.tStart - b.tStart);
+      const mergedOps = [];
+      for (const op of sortedOps) {
+        if (mergedOps.length > 0 && op.tStart <= mergedOps[mergedOps.length - 1].tEnd + 0.002) {
+          mergedOps[mergedOps.length - 1].tEnd = Math.max(mergedOps[mergedOps.length - 1].tEnd, op.tEnd);
+        } else {
+          mergedOps.push({ tStart: op.tStart, tEnd: op.tEnd });
+        }
+      }
 
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(segGeo, 28), sketchEdgeMat);
-      edges.visible = false;
-      mesh.add(edges);
-      this._sketchEdges.push(edges);
-      this._coreMeshes.push(mesh);
-      this.group.add(mesh);
+      // Compute complementary solid intervals in [0, 1]
+      const solidIntervals = [];
+      let cursor = 0.0;
+      for (const op of mergedOps) {
+        if (op.tStart - cursor > 0.004) {
+          solidIntervals.push([cursor, op.tStart]);
+        }
+        cursor = Math.max(cursor, op.tEnd);
+      }
+      if (1.0 - cursor > 0.004) {
+        solidIntervals.push([cursor, 1.0]);
+      }
+
+      const cutOuter = (t) => [oA[0] + (oB[0] - oA[0]) * t, oA[1] + (oB[1] - oA[1]) * t];
+      const cutInner = (t) => {
+        const oc = cutOuter(t);
+        return [oc[0] + line.nx * this.width, oc[1] + line.nz * this.width];
+      };
+
+      for (let sIdx = 0; sIdx < solidIntervals.length; sIdx++) {
+        const [ta, tb] = solidIntervals[sIdx];
+        const capStart = ta > 0.001;
+        const capEnd = tb < 0.999;
+
+        const segOA = capStart ? cutOuter(ta) : oA;
+        const segIA = capStart ? cutInner(ta) : iA;
+        const segOB = capEnd ? cutOuter(tb) : oB;
+        const segIB = capEnd ? cutInner(tb) : iB;
+        const segLen = Math.hypot(segOB[0] - segOA[0], segOB[1] - segOA[1]);
+        if (segLen < 0.08) continue;
+
+        totalSolidLength += segLen;
+        solidSegments.push({
+          edgeIdx: i,
+          subIdx: sIdx,
+          oA: segOA,
+          oB: segOB,
+          iA: segIA,
+          iB: segIB,
+          line,
+          segLen,
+          capStart,
+          capEnd,
+        });
+
+        // Build core vine hedge mesh for this solid sub-segment
+        const segGeo = createMiteredHedgeSegmentGeometry(
+          segOA,
+          segOB,
+          segIA,
+          segIB,
+          this.height,
+          1.35,
+          { capStart, capEnd }
+        );
+        const mesh = new THREE.Mesh(segGeo, coreRealisticMat);
+        mesh.name = `vineFenceSegment_${i}_${sIdx}`;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.userData = { realisticMat: coreRealisticMat, sketchMat: coreSketchMat };
+
+        const edges = new THREE.LineSegments(new THREE.EdgesGeometry(segGeo, 28), sketchEdgeMat);
+        edges.visible = false;
+        mesh.add(edges);
+        this._sketchEdges.push(edges);
+        this._coreMeshes.push(mesh);
+        this.group.add(mesh);
+
+        // Register architectural gate-post piers flush against each cut opening jamb
+        // (inset 0.035m into the solid vine side so the clear opening stays 100% full width)
+        const postInset = 0.035;
+        if (capStart) {
+          gateJambs.push({
+            x: (segOA[0] + segIA[0]) * 0.5 + line.dx * postInset,
+            z: (segOA[1] + segIA[1]) * 0.5 + line.dz * postInset,
+            yaw: Math.atan2(line.dx, line.dz),
+          });
+        }
+        if (capEnd) {
+          gateJambs.push({
+            x: (segOB[0] + segIB[0]) * 0.5 - line.dx * postInset,
+            z: (segOB[1] + segIB[1]) * 0.5 - line.dz * postInset,
+            yaw: Math.atan2(line.dx, line.dz),
+          });
+        }
+      }
     }
 
-    // 3. Slim internal dark-metal / cedar trellis stakes every ~2.5m (single InstancedMesh)
+    // 2b. Build slim architectural gate-post piers + bevelled caps flanking every opening
+    const postH = this.height + 0.04; // 1.54m crisp architectural framing
+    for (let gIdx = 0; gIdx < gateJambs.length; gIdx++) {
+      const jb = gateJambs[gIdx];
+      const pierGeo = new THREE.BoxGeometry(this.width + 0.025, postH, 0.08);
+      const pierMesh = new THREE.Mesh(pierGeo, gatePostRealisticMat);
+      pierMesh.name = `vineFenceGatePost_${gIdx}`;
+      pierMesh.position.set(jb.x, postH * 0.5 - 0.01, jb.z);
+      pierMesh.rotation.y = jb.yaw;
+      pierMesh.castShadow = true;
+      pierMesh.receiveShadow = true;
+      pierMesh.userData = { realisticMat: gatePostRealisticMat, sketchMat: gatePostSketchMat };
+
+      const pierEdges = new THREE.LineSegments(new THREE.EdgesGeometry(pierGeo, 28), sketchEdgeMat);
+      pierEdges.visible = false;
+      pierMesh.add(pierEdges);
+      this._sketchEdges.push(pierEdges);
+      this._coreMeshes.push(pierMesh);
+      this.group.add(pierMesh);
+
+      const capGeo = new THREE.BoxGeometry(this.width + 0.055, 0.036, 0.11);
+      const capMesh = new THREE.Mesh(capGeo, gatePostCapRealisticMat);
+      capMesh.position.set(jb.x, postH + 0.008, jb.z);
+      capMesh.rotation.y = jb.yaw;
+      capMesh.castShadow = true;
+      capMesh.receiveShadow = true;
+      capMesh.userData = { realisticMat: gatePostCapRealisticMat, sketchMat: gatePostSketchMat };
+      this._coreMeshes.push(capMesh);
+      this.group.add(capMesh);
+    }
+
+    // 3. Slim internal dark-metal / cedar trellis stakes every ~2.5m strictly along solid sub-segments
     const postPositions = [];
-    for (let i = 0; i < n; i++) {
-      const oA = outerPts[i];
-      const oB = outerPts[(i + 1) % n];
-      const iA = innerPts[i];
-      const iB = innerPts[(i + 1) % n];
-      const midAx = (oA[0] + iA[0]) * 0.5;
-      const midAz = (oA[1] + iA[1]) * 0.5;
-      const midBx = (oB[0] + iB[0]) * 0.5;
-      const midBz = (oB[1] + iB[1]) * 0.5;
+    for (const seg of solidSegments) {
+      const midAx = (seg.oA[0] + seg.iA[0]) * 0.5;
+      const midAz = (seg.oA[1] + seg.iA[1]) * 0.5;
+      const midBx = (seg.oB[0] + seg.iB[0]) * 0.5;
+      const midBz = (seg.oB[1] + seg.iB[1]) * 0.5;
       const segLen = Math.hypot(midBx - midAx, midBz - midAz);
-      const count = Math.max(2, Math.round(segLen / 2.5));
+      if (segLen < 0.4) continue;
+      const count = Math.max(1, Math.round(segLen / 2.5));
+      const padStart = seg.capStart ? Math.min(0.25, segLen * 0.25) / segLen : 0.0;
+      const padEnd = seg.capEnd ? Math.min(0.25, segLen * 0.25) / segLen : 0.0;
+      const span = Math.max(0.05, 1.0 - padStart - padEnd);
       for (let k = 0; k < count; k++) {
-        const t = k / count;
+        const frac = count === 1 ? 0.5 : k / count;
+        const t = padStart + frac * span;
         postPositions.push([
           midAx + (midBx - midAx) * t,
           midAz + (midBz - midAz) * t,
@@ -539,7 +758,7 @@ export class VineBorderFence {
       metalness: 0.25,
     });
     this._realisticMats.push(postMat);
-    const postsMesh = new THREE.InstancedMesh(postGeo, postMat, postPositions.length);
+    const postsMesh = new THREE.InstancedMesh(postGeo, postMat, Math.max(1, postPositions.length));
     postsMesh.name = 'vineFenceTrellisPosts';
     postsMesh.castShadow = false;
     postsMesh.receiveShadow = true;
@@ -553,11 +772,13 @@ export class VineBorderFence {
       dummy.updateMatrix();
       postsMesh.setMatrixAt(p, dummy.matrix);
     }
+    postsMesh.count = postPositions.length;
     postsMesh.instanceMatrix.needsUpdate = true;
     this._trellisInstanced.push(postsMesh);
     this.group.add(postsMesh);
 
-    // 4. Organic protruding 3D climbing vine leaf sprigs along outer face, inner face & top crest
+    // 4. Organic protruding 3D climbing vine leaf sprigs strictly along solid sub-segments
+    //    (pulled back cleanly from opening jambs so ZERO leaves float inside openings!)
     const rand = mulberry32(29719959);
     const sprigMatrices = [];
     const sprigColors = [];
@@ -574,31 +795,33 @@ export class VineBorderFence {
       0x2f5e2a,
     ];
 
-    for (let i = 0; i < n; i++) {
-      const oA = outerPts[i];
-      const oB = outerPts[(i + 1) % n];
-      const iA = innerPts[i];
-      const iB = innerPts[(i + 1) % n];
-      const line = lines[i];
-      const segLen = line.len;
+    for (const seg of solidSegments) {
+      const { oA, oB, iA, iB, line, segLen, capStart, capEnd } = seg;
 
       // Inward normal (nx, nz), outward normal (-nx, -nz)
       const inYaw = Math.atan2(line.nx, line.nz);
       const outYaw = Math.atan2(-line.nx, -line.nz);
 
+      // Pull back 12cm from opening jambs so sprigs stay neatly behind the gate posts
+      const marginStart = capStart ? Math.min(0.12, segLen * 0.22) / segLen : 0.01;
+      const marginEnd = capEnd ? Math.min(0.12, segLen * 0.22) / segLen : 0.01;
+      const tSpan = Math.max(0.02, 1.0 - marginStart - marginEnd);
+
       // Outer & inner side faces: ~6.5 sprigs per meter per side
-      const sideCount = Math.round(segLen * 6.5);
+      const sideCount = Math.max(2, Math.round(segLen * 6.5));
       for (const isInner of [false, true]) {
         const ax = isInner ? iA[0] : oA[0];
         const az = isInner ? iA[1] : oA[1];
         const bx = isInner ? iB[0] : oB[0];
         const bz = isInner ? iB[1] : oB[1];
+        if (Math.hypot(bx - ax, bz - az) < 0.15) continue;
         const normalX = isInner ? line.nx : -line.nx;
         const normalZ = isInner ? line.nz : -line.nz;
         const baseYaw = isInner ? inYaw : outYaw;
 
         for (let k = 0; k < sideCount; k++) {
-          const t = (k + 0.15 + rand() * 0.7) / sideCount;
+          const u = (k + 0.15 + rand() * 0.7) / sideCount;
+          const t = marginStart + u * tSpan;
           const px = ax + (bx - ax) * t + normalX * (0.008 + rand() * 0.022);
           const pz = az + (bz - az) * t + normalZ * (0.008 + rand() * 0.022);
           const py = 0.10 + rand() * (this.height - 0.16);
@@ -638,9 +861,10 @@ export class VineBorderFence {
       }
 
       // Top crest sprigs (~3.6 per meter) for a soft botanical silhouette (max height ~1.55m)
-      const topCount = Math.round(segLen * 3.6);
+      const topCount = Math.max(1, Math.round(segLen * 3.6));
       for (let k = 0; k < topCount; k++) {
-        const t = (k + 0.1 + rand() * 0.8) / topCount;
+        const u = (k + 0.1 + rand() * 0.8) / topCount;
+        const t = marginStart + u * tSpan;
         const mixAcross = 0.18 + rand() * 0.64;
         const ox = oA[0] + (oB[0] - oA[0]) * t;
         const oz = oA[1] + (oB[1] - oA[1]) * t;
@@ -716,7 +940,11 @@ export class VineBorderFence {
       heightM: this.height,
       widthM: this.width,
       perimeterM: Number(totalPerimeter.toFixed(2)),
+      solidLengthM: Number(totalSolidLength.toFixed(2)),
       edgeLengthsM: edgeLengths,
+      solidSegmentCount: solidSegments.length,
+      gatePostCount: gateJambs.length,
+      openings: resolvedOpenings,
       trellisPostCount: postPositions.length,
       leafSprigCount: sprigMatrices.length,
       blossomCount: blossomMatrices.length,
