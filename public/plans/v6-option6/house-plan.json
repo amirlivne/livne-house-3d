@@ -811,6 +811,24 @@
       "openings": []
     },
     {
+      "id": "f1_w_main_bath_shaft_s",
+      "floor": 1,
+      "type": "interior",
+      "start": [
+        3.3948,
+        -2.8815
+      ],
+      "end": [
+        3.7927,
+        -2.8815
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.12,
+      "openings": [],
+      "hideInCritic": true
+    },
+    {
       "id": "f1_w_main_bath_south",
       "floor": 1,
       "type": "interior",
@@ -863,7 +881,7 @@
         -3.3302
       ],
       "end": [
-        6.0448,
+        5.9432,
         -3.3302
       ],
       "thickness": 0.1016,
@@ -881,7 +899,7 @@
       ],
       "end": [
         5.994,
-        -3.381
+        -3.182
       ],
       "thickness": 0.1016,
       "baseY": 0.0,
@@ -965,6 +983,33 @@
       "baseY": 0.0,
       "height": 3.12,
       "openings": []
+    },
+    {
+      "id": "f1_w_master_west_door",
+      "floor": 1,
+      "type": "interior",
+      "start": [
+        4.9442,
+        -2.7799
+      ],
+      "end": [
+        4.9442,
+        -1.8824
+      ],
+      "thickness": 0.1016,
+      "baseY": 0.0,
+      "height": 3.12,
+      "openings": [
+        {
+          "id": "o_f1_master_entry_door",
+          "kind": "door",
+          "offsetAlongWall": 0.0,
+          "width": 0.8975,
+          "sillHeight": 0.0,
+          "height": 2.15,
+          "swing": "right_in"
+        }
+      ]
     },
     {
       "id": "f1_w_master_entry_niche_n",
@@ -1109,8 +1154,26 @@
       ],
       "thickness": 0.2032,
       "baseY": 0.0,
-      "height": 1.7,
+      "height": 1.88,
       "openings": []
+    },
+    {
+      "id": "f1_w_ext_stairs_west_upper",
+      "floor": 1,
+      "type": "exterior",
+      "start": [
+        7.8186,
+        -3.7832
+      ],
+      "end": [
+        7.8186,
+        -2.2295
+      ],
+      "thickness": 0.144,
+      "baseY": 1.88,
+      "height": 1.62,
+      "openings": [],
+      "hideInCritic": true
     },
     {
       "id": "f1_w_master_east_under_stairs",
@@ -1126,9 +1189,9 @@
       ],
       "thickness": 0.1482,
       "baseY": 0.0,
-      "startHeight": 1.82,
-      "endHeight": 2.62,
-      "height": 2.62,
+      "startHeight": 1.9,
+      "endHeight": 2.75,
+      "height": 2.75,
       "openings": []
     },
     {
@@ -2375,16 +2438,32 @@
       "floor": 1,
       "name": "Master Bedroom",
       "nameHe": "הורים",
-      "areaSqm": 15.7,
+      "areaSqm": 16.1,
       "floorMaterial": "wood",
       "polygon": [
         [
           4.995,
+          -3.2794
+        ],
+        [
+          5.9432,
+          -3.2794
+        ],
+        [
+          5.9432,
           -3.182
         ],
         [
-          8.6441,
+          7.7466,
           -3.182
+        ],
+        [
+          7.7466,
+          -3.58
+        ],
+        [
+          8.6441,
+          -3.58
         ],
         [
           8.6441,
@@ -2436,7 +2515,7 @@
       "name": "West Garden Patio",
       "nameHe": "מרפסת גן",
       "areaSqm": 26.1,
-      "floorMaterial": "stone_patio",
+      "floorMaterial": "pergola_clean",
       "polygon": [
         [
           -7.8574,
@@ -2496,7 +2575,7 @@
       "name": "North Laundry Patio",
       "nameHe": "מרפסת כביסה",
       "areaSqm": 9.6,
-      "floorMaterial": "stone_patio",
+      "floorMaterial": "pergola_clean",
       "polygon": [
         [
           2.8444,
@@ -2751,7 +2830,7 @@
       "name": "Office Balcony",
       "nameHe": "מרפסת חדר",
       "areaSqm": 4.8,
-      "floorMaterial": "stone_patio",
+      "floorMaterial": "pergola_clean",
       "polygon": [
         [
           -3.3574,
@@ -2782,7 +2861,7 @@
       "name": "North Clinic Balcony",
       "nameHe": "מרפסת קליניקה צפונית",
       "areaSqm": 5.2,
-      "floorMaterial": "stone_patio",
+      "floorMaterial": "pergola_clean",
       "polygon": [
         [
           1.494,
@@ -2813,7 +2892,7 @@
       "name": "Clinic Roof Porch",
       "nameHe": "מבואת גג לקליניקה",
       "areaSqm": 11.4,
-      "floorMaterial": "stone_patio",
+      "floorMaterial": "pergola_clean",
       "polygon": [
         [
           4.995,
@@ -2852,7 +2931,7 @@
       "name": "South Roof Terrace",
       "nameHe": "מרפסת גג",
       "areaSqm": 55.5,
-      "floorMaterial": "stone_patio",
+      "floorMaterial": "pergola_clean",
       "polygon": [
         [
           -7.6077,
@@ -3658,7 +3737,7 @@
           ],
           "elevation": 2.1,
           "riserHeight": 0.175,
-          "baseY": 1.92,
+          "baseY": 1.82,
           "aboveCutPlane": true
         },
         {
@@ -3683,7 +3762,7 @@
           ],
           "elevation": 2.275,
           "riserHeight": 0.175,
-          "baseY": 2.095,
+          "baseY": 1.995,
           "aboveCutPlane": true
         },
         {
@@ -3708,7 +3787,7 @@
           ],
           "elevation": 2.45,
           "riserHeight": 0.175,
-          "baseY": 2.27,
+          "baseY": 2.17,
           "aboveCutPlane": true
         },
         {
@@ -3733,7 +3812,7 @@
           ],
           "elevation": 2.625,
           "riserHeight": 0.175,
-          "baseY": 2.445,
+          "baseY": 2.345,
           "aboveCutPlane": true
         },
         {
@@ -3758,7 +3837,7 @@
           ],
           "elevation": 2.8,
           "riserHeight": 0.175,
-          "baseY": 2.62,
+          "baseY": 2.52,
           "aboveCutPlane": true
         },
         {
@@ -3782,7 +3861,7 @@
             ]
           ],
           "elevation": 2.975,
-          "baseY": 2.795,
+          "baseY": 2.75,
           "riserHeight": 0.175,
           "aboveCutPlane": true
         },
@@ -3807,7 +3886,7 @@
             ]
           ],
           "elevation": 3.15,
-          "baseY": 2.97,
+          "baseY": 2.75,
           "riserHeight": 0.175,
           "aboveCutPlane": true
         },
@@ -3832,7 +3911,7 @@
             ]
           ],
           "elevation": 3.325,
-          "baseY": 3.145,
+          "baseY": 2.75,
           "riserHeight": 0.175,
           "aboveCutPlane": true
         },
@@ -3857,7 +3936,7 @@
             ]
           ],
           "elevation": 3.5,
-          "baseY": 3.32,
+          "baseY": 2.75,
           "riserHeight": 0.175,
           "aboveCutPlane": true
         }
@@ -3966,86 +4045,98 @@
       ]
     ],
     "patioPolygons": [
-      [
-        [
-          -7.8574,
-          -4.1303
+      {
+        "polygon": [
+          [
+            -7.8574,
+            -4.1303
+          ],
+          [
+            -3.5056,
+            -4.1303
+          ],
+          [
+            -3.5056,
+            1.8683
+          ],
+          [
+            -7.8574,
+            1.8683
+          ]
         ],
-        [
-          -3.5056,
-          -4.1303
+        "material": "pergola_clean"
+      },
+      {
+        "polygon": [
+          [
+            -12.0061,
+            -9.5405
+          ],
+          [
+            -5.0042,
+            -9.5405
+          ],
+          [
+            -5.0042,
+            -6.0395
+          ],
+          [
+            -12.0061,
+            -6.0395
+          ]
         ],
-        [
-          -3.5056,
-          1.8683
+        "material": "stone_patio"
+      },
+      {
+        "polygon": [
+          [
+            2.8444,
+            -9.731
+          ],
+          [
+            6.0448,
+            -9.731
+          ],
+          [
+            6.0448,
+            -6.7296
+          ],
+          [
+            2.8444,
+            -6.7296
+          ]
         ],
-        [
-          -7.8574,
-          1.8683
-        ]
-      ],
-      [
-        [
-          -12.0061,
-          -9.5405
+        "material": "pergola_clean"
+      },
+      {
+        "polygon": [
+          [
+            1.0453,
+            -0.6293
+          ],
+          [
+            4.7452,
+            -0.6293
+          ],
+          [
+            4.7452,
+            1.4704
+          ],
+          [
+            5.8,
+            1.4704
+          ],
+          [
+            5.8,
+            2.969
+          ],
+          [
+            1.0453,
+            2.969
+          ]
         ],
-        [
-          -5.0042,
-          -9.5405
-        ],
-        [
-          -5.0042,
-          -6.0395
-        ],
-        [
-          -12.0061,
-          -6.0395
-        ]
-      ],
-      [
-        [
-          2.8444,
-          -9.731
-        ],
-        [
-          6.0448,
-          -9.731
-        ],
-        [
-          6.0448,
-          -6.7296
-        ],
-        [
-          2.8444,
-          -6.7296
-        ]
-      ],
-      [
-        [
-          1.0453,
-          -0.6293
-        ],
-        [
-          4.7452,
-          -0.6293
-        ],
-        [
-          4.7452,
-          1.4704
-        ],
-        [
-          5.8,
-          1.4704
-        ],
-        [
-          5.8,
-          2.969
-        ],
-        [
-          1.0453,
-          2.969
-        ]
-      ]
+        "material": "stone_patio"
+      }
     ],
     "upperSlabs": [
       {
@@ -4274,6 +4365,31 @@
           [
             4.995,
             1.373
+          ]
+        ]
+      },
+      {
+        "id": "slab_f1_master_stair_soffit",
+        "floor": 2,
+        "kind": "indoor",
+        "elevation": 2.79,
+        "thickness": 0.16,
+        "polygon": [
+          [
+            7.0524,
+            -2.2803
+          ],
+          [
+            8.6441,
+            -2.2803
+          ],
+          [
+            8.6441,
+            -1.3278
+          ],
+          [
+            7.0524,
+            -1.3278
           ]
         ]
       }

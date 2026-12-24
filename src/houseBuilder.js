@@ -37,19 +37,34 @@ function cleanPolygonXZ(pointsXZ) {
 }
 
 /**
- * Creates an ExtrudeGeometry from 2D world [x, z] polygon points (plus optional hole polygons)
- * extruded upward along +Y [0..height].
- * Exact mapping: Shape(x, -z) -> Extrude(depth=height along +Z) -> rotateX(-PI/2) => (x, y, z).
+ * Signed area of a 2D polygon in Three.js Shape space (x, -z).
+ * Positive (> 0) = CCW; Negative (< 0) = CW.
  */
-function createExtrudedPolygonGeometry(pointsXZ, height, holesXZ = null) {
-  if (height <= 0.0005) return null;
+function signedAreaShape2D(ptsXZ) {
+  let area2 = 0;
+  for (let i = 0; i < ptsXZ.length; i++) {
+    const [x1, z1] = ptsXZ[i];
+    const [x2, z2] = ptsXZ[(i + 1) % ptsXZ.length];
+    area2 += x1 * (-z2) - x2 * (-z1);
+  }
+  return area2 * 0.5;
+}
+
+/**
+ * Builds a Three.js Shape in (x, -z) with guaranteed valid winding:
+ * outer contour strictly CCW (area > 0) and every hole strictly CW (area < 0).
+ * Prevents Three.js r169 ExtrudeGeometry from skipping hole-winding reversal
+ * (which otherwise renders inner vertical cutout walls inside-out / backface-culled!).
+ */
+function buildNormalizedShapeXZ(pointsXZ, holesXZ = null) {
   const clean = cleanPolygonXZ(pointsXZ);
   if (!clean) return null;
 
+  const outer = signedAreaShape2D(clean) < 0 ? [...clean].reverse() : clean;
   const shape = new THREE.Shape();
-  shape.moveTo(clean[0][0], -clean[0][1]);
-  for (let i = 1; i < clean.length; i++) {
-    shape.lineTo(clean[i][0], -clean[i][1]);
+  shape.moveTo(outer[0][0], -outer[0][1]);
+  for (let i = 1; i < outer.length; i++) {
+    shape.lineTo(outer[i][0], -outer[i][1]);
   }
   shape.closePath();
 
@@ -57,15 +72,89 @@ function createExtrudedPolygonGeometry(pointsXZ, height, holesXZ = null) {
     for (const rawHole of holesXZ) {
       const holeClean = cleanPolygonXZ(rawHole);
       if (!holeClean) continue;
+      const hole = signedAreaShape2D(holeClean) > 0 ? [...holeClean].reverse() : holeClean;
       const holePath = new THREE.Path();
-      holePath.moveTo(holeClean[0][0], -holeClean[0][1]);
-      for (let i = 1; i < holeClean.length; i++) {
-        holePath.lineTo(holeClean[i][0], -holeClean[i][1]);
+      holePath.moveTo(hole[0][0], -hole[0][1]);
+      for (let i = 1; i < hole.length; i++) {
+        holePath.lineTo(hole[i][0], -hole[i][1]);
       }
       holePath.closePath();
       shape.holes.push(holePath);
     }
   }
+
+  return shape;
+}
+
+/**
+ * Splits a non-indexed ExtrudeGeometry (after rotateX(-PI/2) so +Y is Up) into 3 contiguous material groups:
+ *   group 0: top cap faces (normal.y > 0.5)
+ *   group 1: vertical side & inner void cutout walls (|normal.y| <= 0.5)
+ *   group 2: bottom cap / ceiling soffit faces (normal.y < -0.5)
+ */
+function splitExtrudeGeometryTopSideBottom(geo) {
+  const nonIndexed = geo.index ? geo.toNonIndexed() : geo;
+  const posAttr = nonIndexed.getAttribute('position');
+  const normAttr = nonIndexed.getAttribute('normal');
+  const uvAttr = nonIndexed.getAttribute('uv');
+  if (!posAttr || !normAttr) return nonIndexed;
+
+  const vertCount = posAttr.count;
+  const buckets = [[], [], []]; // 0 = top, 1 = side, 2 = bottom
+
+  for (let i = 0; i < vertCount; i += 3) {
+    const ny = (normAttr.getY(i) + normAttr.getY(i + 1) + normAttr.getY(i + 2)) / 3;
+    const matIdx = ny > 0.5 ? 0 : ny < -0.5 ? 2 : 1;
+    buckets[matIdx].push(i, i + 1, i + 2);
+  }
+
+  const newPos = new Float32Array(vertCount * 3);
+  const newNorm = new Float32Array(vertCount * 3);
+  const newUv = uvAttr ? new Float32Array(vertCount * 2) : null;
+
+  nonIndexed.clearGroups();
+  let writeVert = 0;
+  for (let matIdx = 0; matIdx < 3; matIdx++) {
+    const indices = buckets[matIdx];
+    if (indices.length === 0) continue;
+    const groupStart = writeVert;
+    for (let k = 0; k < indices.length; k++) {
+      const src = indices[k];
+      newPos[writeVert * 3] = posAttr.getX(src);
+      newPos[writeVert * 3 + 1] = posAttr.getY(src);
+      newPos[writeVert * 3 + 2] = posAttr.getZ(src);
+
+      newNorm[writeVert * 3] = normAttr.getX(src);
+      newNorm[writeVert * 3 + 1] = normAttr.getY(src);
+      newNorm[writeVert * 3 + 2] = normAttr.getZ(src);
+
+      if (newUv && uvAttr) {
+        newUv[writeVert * 2] = uvAttr.getX(src);
+        newUv[writeVert * 2 + 1] = uvAttr.getY(src);
+      }
+      writeVert++;
+    }
+    nonIndexed.addGroup(groupStart, indices.length, matIdx);
+  }
+
+  nonIndexed.setAttribute('position', new THREE.BufferAttribute(newPos, 3));
+  nonIndexed.setAttribute('normal', new THREE.BufferAttribute(newNorm, 3));
+  if (newUv) {
+    nonIndexed.setAttribute('uv', new THREE.BufferAttribute(newUv, 2));
+  }
+  return nonIndexed;
+}
+
+/**
+ * Creates an ExtrudeGeometry from 2D world [x, z] polygon points (plus optional hole polygons)
+ * extruded upward along +Y [0..height].
+ * Exact mapping: Shape(x, -z) -> Extrude(depth=height along +Z) -> rotateX(-PI/2) => (x, y, z).
+ * When `splitTopBottom` is true, geometry has 3 groups: 0=top, 1=sides/cutouts, 2=bottom soffit.
+ */
+function createExtrudedPolygonGeometry(pointsXZ, height, holesXZ = null, { splitTopBottom = false } = {}) {
+  if (height <= 0.0005) return null;
+  const shape = buildNormalizedShapeXZ(pointsXZ, holesXZ);
+  if (!shape) return null;
 
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: height,
@@ -74,36 +163,15 @@ function createExtrudedPolygonGeometry(pointsXZ, height, holesXZ = null) {
   });
   geo.rotateX(-Math.PI / 2);
   geo.computeVertexNormals();
-  return geo;
+  return splitTopBottom ? splitExtrudeGeometryTopSideBottom(geo) : geo;
 }
 
 /**
  * Helper to create a flat polygon mesh on the XZ plane at y=0 (facing +Y), supporting optional holes.
  */
 function createFlatPolygonGeometry(pointsXZ, holesXZ = null) {
-  const clean = cleanPolygonXZ(pointsXZ);
-  if (!clean) return null;
-
-  const shape = new THREE.Shape();
-  shape.moveTo(clean[0][0], -clean[0][1]);
-  for (let i = 1; i < clean.length; i++) {
-    shape.lineTo(clean[i][0], -clean[i][1]);
-  }
-  shape.closePath();
-
-  if (Array.isArray(holesXZ)) {
-    for (const rawHole of holesXZ) {
-      const holeClean = cleanPolygonXZ(rawHole);
-      if (!holeClean) continue;
-      const holePath = new THREE.Path();
-      holePath.moveTo(holeClean[0][0], -holeClean[0][1]);
-      for (let i = 1; i < holeClean.length; i++) {
-        holePath.lineTo(holeClean[i][0], -holeClean[i][1]);
-      }
-      holePath.closePath();
-      shape.holes.push(holePath);
-    }
-  }
+  const shape = buildNormalizedShapeXZ(pointsXZ, holesXZ);
+  if (!shape) return null;
 
   const geo = new THREE.ShapeGeometry(shape);
   geo.rotateX(-Math.PI / 2);
@@ -703,13 +771,15 @@ export class HouseBuilder {
     }
 
     // Floor 1 Outdoor patio slab: y = [-baseThickness .. -0.008]
-    for (const poly of patioPolys) {
+    for (const rawPatio of patioPolys) {
+      const poly = Array.isArray(rawPatio?.polygon) ? rawPatio.polygon : rawPatio;
+      const matKey = this.materialLib.getFloorMaterialKey(rawPatio?.floorMaterial || rawPatio?.material || 'stone_patio');
       const geo = createExtrudedPolygonGeometry(poly, baseThickness - 0.008);
       if (!geo) continue;
-      const mesh = new THREE.Mesh(geo, this.materialLib.getMaterial('floor_stone_patio'));
+      const mesh = new THREE.Mesh(geo, this.materialLib.getMaterial(matKey));
       mesh.position.y = -baseThickness;
       this._registerMesh(mesh, {
-        materialKey: 'floor_stone_patio',
+        materialKey: matKey,
         castShadow: false,
         receiveShadow: true,
         addSketchEdges: true,
@@ -726,7 +796,7 @@ export class HouseBuilder {
       const elev = Number(slab.elevation ?? this.floorElevations[2] ?? 3.5);
       const thick = Math.max(0.12, Number(slab.thickness ?? 0.38));
       const holes = Array.isArray(slab.holes) ? slab.holes : null;
-      const geo = createExtrudedPolygonGeometry(slab.polygon, thick, holes);
+      const geo = createExtrudedPolygonGeometry(slab.polygon, thick, holes, { splitTopBottom: true });
       if (!geo) continue;
 
       let topMatKey = 'slab_foundation';
@@ -738,9 +808,10 @@ export class HouseBuilder {
         topMatKey = 'floor_porcelain_tile';
       }
 
-      // Group 0 (top/bottom caps) uses the floor/terrace finish; Group 1 (vertical perimeter fascia)
-      // uses uniform natural mineral plaster ('wall_exterior') so zero contrasting stripe appears between F1 & F2!
-      const matKeys = [topMatKey, 'wall_exterior'];
+      // Group 0 (top cap) = floor/terrace finish;
+      // Group 1 (vertical perimeter fascia & inner void cutout walls) = uniform mineral plaster ('wall_exterior');
+      // Group 2 (bottom underside / interior ceiling & patio soffit) = uniform mineral plaster ('ceiling')!
+      const matKeys = [topMatKey, 'wall_exterior', 'ceiling'];
       const mesh = new THREE.Mesh(
         geo,
         matKeys.map((k) => this.materialLib.getMaterial(k))
@@ -770,7 +841,14 @@ export class HouseBuilder {
       if (!geo) continue;
       const matKey = this.materialLib.getFloorMaterialKey(room.floorMaterial);
       const mesh = new THREE.Mesh(geo, this.materialLib.getMaterial(matKey));
-      const isOutdoor = room.floorMaterial === 'stone_patio' || room.floorMaterial === 'grass';
+      const isOutdoor =
+        room.floorMaterial === 'stone_patio' ||
+        room.floorMaterial === 'floor_stone_patio' ||
+        room.floorMaterial === 'pergola_clean' ||
+        room.floorMaterial === 'floor_pergola_clean' ||
+        room.floorMaterial === 'clean_stone' ||
+        room.floorMaterial === 'honed_stone' ||
+        room.floorMaterial === 'grass';
       mesh.position.y = fl === 1 && isOutdoor ? -0.004 : baseElev + 0.0018;
       mesh.userData.roomId = room.id;
       this._registerMesh(mesh, {
@@ -1630,59 +1708,129 @@ export class HouseBuilder {
 
       if (stepCenters.length >= 2) {
         const railHeight = 0.92;
-        const railPoints = [];
+        const COS_MAX_TURN = Math.cos((35 * Math.PI) / 180); // Split flights when direction turns > 35° (e.g. U-stair winders)
 
-        for (let i = 0; i < stepCenters.length; i++) {
+        // Partition steps into clean straight flights so winder corners never spawn floating jumped bars
+        const flights = [];
+        let curFlight = [stepCenters[0]];
+        let prevDir = null;
+
+        for (let i = 1; i < stepCenters.length; i++) {
+          const prev = stepCenters[i - 1];
           const cur = stepCenters[i];
-          const prev = stepCenters[Math.max(0, i - 1)];
-          const next = stepCenters[Math.min(stepCenters.length - 1, i + 1)];
-          const tx = next.cx - prev.cx;
-          const tz = next.cz - prev.cz;
-          const tLen = Math.hypot(tx, tz) || 1;
-          const nx = -tz / tLen;
-          const nz = tx / tLen;
+          const dx = cur.cx - prev.cx;
+          const dz = cur.cz - prev.cz;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 0.01) continue;
+          const dir = { x: dx / dist, z: dz / dist };
 
-          let maxProj = 0;
-          for (const [px, pz] of cur.poly) {
-            const proj = (px - cur.cx) * nx + (pz - cur.cz) * nz;
-            if (proj > maxProj) maxProj = proj;
-          }
-          const offset = Math.max(0.15, maxProj - 0.05);
-          const rx = cur.cx + nx * offset;
-          const rz = cur.cz + nz * offset;
-          const rawTopY = cur.y + railHeight;
+          const tooFar = dist > 1.15;
+          const sharpTurn = prevDir !== null && dir.x * prevDir.x + dir.z * prevDir.z < COS_MAX_TURN;
 
-          if (cur.y >= maxRailTopY - 0.14) break;
-          const clippedTopY = Math.min(rawTopY, maxRailTopY);
-          const postH = clippedTopY - cur.y;
-          if (postH < 0.14) break;
-
-          if (rawTopY > maxRailTopY) {
-            if (railPoints.length > 0) {
-              const lastPt = railPoints[railPoints.length - 1];
-              const dy = rawTopY - lastPt.y;
-              if (dy > 1e-3 && lastPt.y < maxRailTopY) {
-                const t = Math.min(1, Math.max(0, (maxRailTopY - lastPt.y) / dy));
-                railPoints.push(
-                  new THREE.Vector3(
-                    lastPt.x + (rx - lastPt.x) * t,
-                    maxRailTopY,
-                    lastPt.z + (rz - lastPt.z) * t
-                  )
-                );
-              }
+          if (tooFar || sharpTurn) {
+            if (curFlight.length >= 2) {
+              flights.push(curFlight);
             }
-            break;
+            curFlight = [cur];
+            prevDir = null;
+          } else {
+            curFlight.push(cur);
+            prevDir = dir;
+          }
+        }
+        if (curFlight.length >= 2) {
+          flights.push(curFlight);
+        }
+
+        for (const flight of flights) {
+          const first = flight[0];
+          const last = flight[flight.length - 1];
+          const ftx = last.cx - first.cx;
+          const ftz = last.cz - first.cz;
+          const ftLen = Math.hypot(ftx, ftz);
+          if (ftLen < 0.25) continue;
+
+          // Consistent straight-flight normal (right side of travel direction)
+          const nx = -ftz / ftLen;
+          const nz = ftx / ftLen;
+
+          const railPoints = [];
+          const postRecords = [];
+
+          for (let i = 0; i < flight.length; i++) {
+            const cur = flight[i];
+            let maxProj = 0;
+            for (const [px, pz] of cur.poly) {
+              const proj = (px - cur.cx) * nx + (pz - cur.cz) * nz;
+              if (proj > maxProj) maxProj = proj;
+            }
+            const offset = Math.max(0.15, maxProj - 0.05);
+            const rx = cur.cx + nx * offset;
+            const rz = cur.cz + nz * offset;
+            const rawTopY = cur.y + railHeight;
+
+            if (cur.y >= maxRailTopY - 0.14) break;
+            const clippedTopY = Math.min(rawTopY, maxRailTopY);
+            const postH = clippedTopY - cur.y;
+            if (postH < 0.14) break;
+
+            if (rawTopY > maxRailTopY) {
+              if (railPoints.length > 0) {
+                const lastPt = railPoints[railPoints.length - 1];
+                const dy = rawTopY - lastPt.y;
+                if (dy > 1e-3 && lastPt.y < maxRailTopY) {
+                  const t = Math.min(1, Math.max(0, (maxRailTopY - lastPt.y) / dy));
+                  railPoints.push(
+                    new THREE.Vector3(
+                      lastPt.x + (rx - lastPt.x) * t,
+                      maxRailTopY,
+                      lastPt.z + (rz - lastPt.z) * t
+                    )
+                  );
+                }
+              }
+              break;
+            }
+
+            railPoints.push(new THREE.Vector3(rx, clippedTopY, rz));
+            postRecords.push({ rx, rz, baseY: cur.y, postH });
           }
 
-          railPoints.push(new THREE.Vector3(rx, clippedTopY, rz));
+          // Require at least 2 valid anchored points before emitting any bar/posts
+          if (railPoints.length < 2) continue;
 
-          const nextIsClipped = i === stepCenters.length - 1 || stepCenters[i + 1].y + railHeight > maxRailTopY;
-          if (i === 0 || nextIsClipped || i % 2 === 0) {
-            const postGeo = new THREE.CylinderGeometry(0.012, 0.012, postH, 8);
-            const postMesh = new THREE.Mesh(postGeo, this.materialLib.getMaterial('railing'));
-            postMesh.position.set(rx, cur.y + postH * 0.5, rz);
-            this._registerMesh(postMesh, {
+          for (let i = 0; i < postRecords.length; i++) {
+            if (i === 0 || i === postRecords.length - 1 || i % 2 === 0) {
+              const pr = postRecords[i];
+              const postGeo = new THREE.CylinderGeometry(0.012, 0.012, pr.postH, 8);
+              const postMesh = new THREE.Mesh(postGeo, this.materialLib.getMaterial('railing'));
+              postMesh.position.set(pr.rx, pr.baseY + pr.postH * 0.5, pr.rz);
+              this._registerMesh(postMesh, {
+                materialKey: 'railing',
+                castShadow: true,
+                receiveShadow: false,
+                addSketchEdges: false,
+                hideInCritic: true,
+                floor: fl,
+              });
+              bucket.railings.add(postMesh);
+            }
+          }
+
+          for (let i = 0; i < railPoints.length - 1; i++) {
+            const p0 = railPoints[i];
+            const p1 = railPoints[i + 1];
+            const segLen = p0.distanceTo(p1);
+            if (segLen < 0.02 || segLen > 2.2) continue;
+
+            const barGeo = new THREE.CylinderGeometry(0.018, 0.018, segLen, 8);
+            const barMesh = new THREE.Mesh(barGeo, this.materialLib.getMaterial('railing'));
+            barMesh.position.copy(p0).add(p1).multiplyScalar(0.5);
+            barMesh.quaternion.setFromUnitVectors(
+              new THREE.Vector3(0, 1, 0),
+              p1.clone().sub(p0).normalize()
+            );
+            this._registerMesh(barMesh, {
               materialKey: 'railing',
               castShadow: true,
               receiveShadow: false,
@@ -1690,32 +1838,8 @@ export class HouseBuilder {
               hideInCritic: true,
               floor: fl,
             });
-            bucket.railings.add(postMesh);
+            bucket.railings.add(barMesh);
           }
-        }
-
-        for (let i = 0; i < railPoints.length - 1; i++) {
-          const p0 = railPoints[i];
-          const p1 = railPoints[i + 1];
-          const segLen = p0.distanceTo(p1);
-          if (segLen < 0.02 || segLen > 2.5) continue;
-
-          const barGeo = new THREE.CylinderGeometry(0.018, 0.018, segLen, 8);
-          const barMesh = new THREE.Mesh(barGeo, this.materialLib.getMaterial('railing'));
-          barMesh.position.copy(p0).add(p1).multiplyScalar(0.5);
-          barMesh.quaternion.setFromUnitVectors(
-            new THREE.Vector3(0, 1, 0),
-            p1.clone().sub(p0).normalize()
-          );
-          this._registerMesh(barMesh, {
-            materialKey: 'railing',
-            castShadow: true,
-            receiveShadow: false,
-            addSketchEdges: false,
-            hideInCritic: true,
-            floor: fl,
-          });
-          bucket.railings.add(barMesh);
         }
       }
     }
@@ -1828,9 +1952,9 @@ export class HouseBuilder {
         for (const slab of roofSlabs) {
           const elev = Number(slab.elevation ?? f2Top);
           const thick = Math.max(0.14, Number(slab.thickness ?? 0.26));
-          const geo = createExtrudedPolygonGeometry(slab.polygon, thick, slab.holes || null);
+          const geo = createExtrudedPolygonGeometry(slab.polygon, thick, slab.holes || null, { splitTopBottom: true });
           if (!geo) continue;
-          const matKeys = ['ceiling', 'wall_exterior'];
+          const matKeys = ['ceiling', 'wall_exterior', 'ceiling'];
           const mesh = new THREE.Mesh(
             geo,
             matKeys.map((k) => this.materialLib.getMaterial(k))

@@ -264,6 +264,80 @@ function createSteppingStoneTextures(baseRgb = [219, 209, 191], seed = 275) {
 }
 
 /**
+ * Clean honed natural architectural travertine / limestone slabs (90x90cm large-format hairline joints).
+ * Serene, refined natural matte flooring for pergolas, upper balconies, and roof terraces —
+ * visually distinct from the rustic organic Voronoi flagstone used on walkways, patio & NW workshop.
+ */
+function createCleanNaturalStoneTextures(seed = 290) {
+  const size = 512;
+  const colCanvas = makeCanvas(size);
+  const bumpCanvas = makeCanvas(size);
+  const cCtx = colCanvas.getContext('2d');
+  const bCtx = bumpCanvas.getContext('2d');
+  const rand = mulberry32(seed);
+
+  const tilesPerUnit = 2; // 2x2 slabs per ~1.8m tile => crisp 90x90cm architectural slabs
+  const tilePx = size / tilesPerUnit;
+  const groutW = 2;
+
+  cCtx.fillStyle = '#c2b9a8'; // Subtle hairline sand grout
+  cCtx.fillRect(0, 0, size, size);
+  bCtx.fillStyle = '#7c7c7c';
+  bCtx.fillRect(0, 0, size, size);
+
+  const baseRgb = [223, 214, 199]; // Warm matte sand-cream honed travertine (#dfd6c7)
+
+  for (let ty = 0; ty < tilesPerUnit; ty++) {
+    for (let tx = 0; tx < tilesPerUnit; tx++) {
+      const shift = (rand() - 0.5) * 9;
+      const r = Math.min(255, Math.max(0, Math.round(baseRgb[0] + shift)));
+      const g = Math.min(255, Math.max(0, Math.round(baseRgb[1] + shift * 0.95)));
+      const b = Math.min(255, Math.max(0, Math.round(baseRgb[2] + shift * 0.9)));
+
+      const x0 = Math.round(tx * tilePx) + 1;
+      const y0 = Math.round(ty * tilePx) + 1;
+      const w = tilePx - groutW;
+      const h = tilePx - groutW;
+
+      cCtx.fillStyle = `rgb(${r},${g},${b})`;
+      cCtx.fillRect(x0, y0, w, h);
+      bCtx.fillStyle = '#d8d8d8';
+      bCtx.fillRect(x0, y0, w, h);
+
+      // Delicate honed linear travertine mineral banding & fine stone micro-grain
+      cCtx.save();
+      cCtx.beginPath();
+      cCtx.rect(x0, y0, w, h);
+      cCtx.clip();
+      for (let v = 0; v < 14; v++) {
+        const vy = y0 + rand() * h;
+        cCtx.strokeStyle = rand() > 0.45 ? 'rgba(255,252,246,0.09)' : 'rgba(150,138,118,0.075)';
+        cCtx.lineWidth = 2 + rand() * 8;
+        cCtx.beginPath();
+        cCtx.moveTo(x0, vy);
+        cCtx.bezierCurveTo(
+          x0 + w * 0.33, vy + (rand() - 0.5) * 6,
+          x0 + w * 0.66, vy + (rand() - 0.5) * 6,
+          x0 + w, vy + (rand() - 0.5) * 4
+        );
+        cCtx.stroke();
+      }
+      // Subtle matte mineral flecks
+      for (let s = 0; s < 140; s++) {
+        cCtx.fillStyle = rand() > 0.5 ? 'rgba(248,244,236,0.12)' : 'rgba(148,136,118,0.10)';
+        cCtx.fillRect(x0 + rand() * w, y0 + rand() * h, 1.5, 1.5);
+      }
+      cCtx.restore();
+    }
+  }
+
+  return {
+    map: finalizeTexture(colCanvas, 0.555, 0.555, true), // ~90cm clean natural stone slabs per world meter
+    bumpMap: finalizeTexture(bumpCanvas, 0.555, 0.555, false),
+  };
+}
+
+/**
  * Large-format architectural porcelain / ceramic tile textures
  */
 function createTileTextures({ baseHex, groutHex, tilesPerUnit = 2, variation = 6, seed = 202 }) {
@@ -504,6 +578,7 @@ export class MaterialLibrary {
     const porcelain = createTileTextures({ baseHex: '#ded8ce', groutHex: '#ada497', tilesPerUnit: 2, variation: 7, seed: 201 });
     const bathTile = createTileTextures({ baseHex: '#d2d8d4', groutHex: '#9fa9a3', tilesPerUnit: 4, variation: 7, seed: 202 });
     const naturalFlagstone = createNaturalFlagstoneTextures(240);
+    const cleanNaturalStone = createCleanNaturalStoneTextures(290);
     const steppingStoneBase = createSteppingStoneTextures([220, 210, 192], 275);
     const steppingStoneWarm = createSteppingStoneTextures([211, 198, 178], 276);
     const steppingStonePale = createSteppingStoneTextures([228, 220, 205], 277);
@@ -628,10 +703,17 @@ export class MaterialLibrary {
         metalness: 0.01,
       }),
       terrace_tile: new THREE.MeshStandardMaterial({
-        map: naturalFlagstone.map,
-        bumpMap: naturalFlagstone.bumpMap,
-        bumpScale: 0.02,
-        roughness: 0.88,
+        map: cleanNaturalStone.map,
+        bumpMap: cleanNaturalStone.bumpMap,
+        bumpScale: 0.008,
+        roughness: 0.85,
+        metalness: 0.01,
+      }),
+      floor_pergola_clean: new THREE.MeshStandardMaterial({
+        map: cleanNaturalStone.map,
+        bumpMap: cleanNaturalStone.bumpMap,
+        bumpScale: 0.008,
+        roughness: 0.85,
         metalness: 0.01,
       }),
       frame_aluminum: new THREE.MeshStandardMaterial({
@@ -891,6 +973,7 @@ export class MaterialLibrary {
       floor_wood: new THREE.MeshBasicMaterial({ color: 0xedeae3 }),
       floor_bath_tile: new THREE.MeshBasicMaterial({ color: 0xe8eeec }),
       floor_stone_patio: new THREE.MeshBasicMaterial({ color: 0xe7e5df }),
+      floor_pergola_clean: new THREE.MeshBasicMaterial({ color: 0xedeae3 }),
       stepping_stone: new THREE.MeshBasicMaterial({ color: 0xe8e5dd }),
       stepping_stone_warm: new THREE.MeshBasicMaterial({ color: 0xe4e0d8 }),
       stepping_stone_pale: new THREE.MeshBasicMaterial({ color: 0xedeae3 }),
@@ -969,7 +1052,12 @@ export class MaterialLibrary {
     switch (floorMaterial) {
       case 'wood': return 'floor_wood';
       case 'bath_tile': return 'floor_bath_tile';
-      case 'stone_patio': return 'floor_stone_patio';
+      case 'stone_patio':
+      case 'floor_stone_patio': return 'floor_stone_patio';
+      case 'pergola_clean':
+      case 'floor_pergola_clean':
+      case 'clean_stone':
+      case 'honed_stone': return 'floor_pergola_clean';
       case 'terrace':
       case 'balcony': return 'terrace_tile';
       case 'roof_inaccessible':

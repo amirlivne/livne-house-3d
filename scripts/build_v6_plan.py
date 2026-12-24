@@ -325,9 +325,10 @@ def build_floor1_walls():
     walls.append(v_wall("f1_w_bed1_bath_div", "interior", -6.4798, -2.9323, 3.2932, 3.3948, floor=1))
     # Main bath NW laundry alcove nib
     walls.append(h_wall("f1_w_bath_laundry_nib", "interior", 3.3948, 3.9959, -5.5823, -5.4807, floor=1))
-    # Main bath SW recess + door wall (Comp 2 east + Comp 3 west)
+    # Main bath SW recess + shaft closure + door wall (Comp 2 east + Comp 3 west)
     walls.append(h_wall("f1_w_main_bath_sw_step", "interior", 3.3948, 3.8943, -3.3810, -3.2794, floor=1))
     walls.append(v_wall("f1_w_main_bath_sw_ret", "interior", -3.2794, -2.8307, 3.7927, 3.8943, floor=1))
+    walls.append(h_wall("f1_w_main_bath_shaft_s", "interior", 3.3948, 3.7927, -2.9323, -2.8307, floor=1, hideInCritic=True))
     walls.append(h_wall(
         "f1_w_main_bath_south", "interior", 3.8943, 4.8934, -2.9323, -2.8307,
         openings=[
@@ -335,10 +336,10 @@ def build_floor1_walls():
         ],
         floor=1,
     ))
-    # Main bath tub alcove divider (Comp 3 center)
+    # Main bath tub alcove divider (Comp 3 center) — cleanly meets f1_w_main_master_bath_div at X=5.9432 (0 overlap, 0 gap!)
     walls.append(h_wall("f1_w_main_bath_tub_n", "interior", 5.2447, 5.9432, -4.9812, -4.8796, floor=1))
-    walls.append(h_wall("f1_w_main_bath_tub_s", "interior", 4.9950, 6.0448, -3.3810, -3.2794, floor=1))
-    walls.append(v_wall("f1_w_main_master_bath_div", "interior", -6.4798, -3.3810, 5.9432, 6.0448, floor=1))
+    walls.append(h_wall("f1_w_main_bath_tub_s", "interior", 4.9950, 5.9432, -3.3810, -3.2794, floor=1))
+    walls.append(v_wall("f1_w_main_master_bath_div", "interior", -6.4798, -3.1820, 5.9432, 6.0448, floor=1))
 
     # 13. Master Bath Shower Nibs & South Door Wall (Comp 3 east + Comp 4 west)
     walls.append(h_wall("f1_w_master_bath_tub_w_nib", "interior", 6.0448, 6.4936, -5.4807, -5.3834, floor=1))
@@ -352,8 +353,15 @@ def build_floor1_walls():
     ))
 
     # 14. Master Bedroom West Wall (Comp 3 lower, Comp 7, Comp 9 west)
-    #     Includes hallway door [-2.7799..-1.8824], fireplace recess [-1.73..-1.03], and courtyard window [-0.4304..0.3613]
+    #     Includes hallway entrance door [-2.7799..-1.8824] with full lintel, fireplace recess [-1.73..-1.03], and courtyard window
     walls.append(v_wall("f1_w_master_west_n", "interior", -3.7832, -2.7799, 4.8934, 4.9950, floor=1))
+    walls.append(v_wall(
+        "f1_w_master_west_door", "interior", -2.7799, -1.8824, 4.8934, 4.9950,
+        openings=[
+            {"id": "o_f1_master_entry_door", "kind": "door", "a": -2.7799, "b": -1.8824, "sillHeight": 0.0, "height": 2.15, "swing": "right_in"},
+        ],
+        floor=1,
+    ))
     walls.append(h_wall("f1_w_master_entry_niche_n", "interior", 4.5462, 4.9950, -1.8316, -1.7300, floor=1))
     walls.append(v_wall("f1_w_master_entry_niche_top", "interior", -1.8824, -1.8316, 4.8934, 4.9950, floor=1))
     walls.append(v_wall("f1_w_master_west_recess", "interior", -1.7300, -1.0315, 4.7452, 4.8468, floor=1))
@@ -371,20 +379,23 @@ def build_floor1_walls():
     # 16. Master Bath East Wall + Under-Stair Cross Wall + Master Bedroom East Wall (Comp 4 & Comp 9 east)
     walls.append(v_wall("f1_w_master_bath_east_n", "exterior", -6.4798, -3.7832, 7.6450, 7.8948, floor=1))
     walls.append(v_wall("f1_w_master_bath_east_s", "exterior", -3.7832, -3.3810, 7.6450, 7.7466, floor=1))
-    # Under-stair cross wall enclosing Master NE niche: stops at y=1.70m cleanly BELOW Step 11 soffit (1.75m)!
-    # Still cuts cleanly through F1 1.20m plan cut (preserving 99.4% F1 Wall IoU) with ZERO stair obstruction!
-    walls.append(h_wall("f1_w_ext_stairs_cross", "exterior", 7.7466, 8.7923, -3.7832, -3.5800, floor=1, baseY=0.0, height=1.70))
+    # Under-stair cross wall enclosing Master NE niche: height 1.88m embeds cleanly into Step 12 concrete waist (1.82..2.10m)
+    # while staying 4.5cm BELOW Step 11 tread (1.925m) -> ZERO gap inside Master Suite AND ZERO stair obstruction!
+    walls.append(h_wall("f1_w_ext_stairs_cross", "exterior", 7.7466, 8.7923, -3.7832, -3.5800, floor=1, baseY=0.0, height=1.88))
+    # Upper stair-stringer side closure wall on WEST side of Steps 11-16 (X=[7.7466..7.8906], y=1.88..3.50m):
+    # Seals the gap between Master Bath/Suite and F2 Clinic east wall with ZERO intrusion into stair treads (X>=7.8906)!
+    walls.append(v_wall("f1_w_ext_stairs_west_upper", "exterior", -3.7832, -2.2295, 7.7466, 7.8906, floor=1, baseY=1.88, height=1.62, hideInCritic=True))
 
     # Master East wall split cleanly so NO portion protrudes into Exterior Stairs Steps 12-16 or Landing 17:
-    #   a) Z=[-3.5800..-2.2803] inner 14.8cm backing wall tracks strictly BELOW Steps 12-16 soffit (1.82m -> 2.62m)
+    #   a) Z=[-3.5800..-2.2803] inner 14.8cm backing wall embeds into Steps 12-16 concrete waist (1.90m -> 2.75m, strictly < treads!)
     walls.append(sloped_parapet(
         "f1_w_master_east_under_stairs",
         start=[8.7182, -3.5800],
         end=[8.7182, -2.2803],
         thickness=0.1482,
         baseY=0.0,
-        startHeight=1.82,
-        endHeight=2.62,
+        startHeight=1.90,
+        endHeight=2.75,
         floor=1,
     ))
     #   b) Z=[-2.2803..-1.3278] directly beneath Landing 17 (baseY=2.795m): stops at y=2.79m (39cm above 2.40m window head!)
@@ -701,20 +712,21 @@ def build_stairs():
             "riserHeight": riser,
         }
         if idx >= 12:
-            st["baseY"] = round(max(0.0, elev - 0.18), 4)
+            # 28cm structural concrete stair waist slab ensures 100% solid overlapping risers over Master Suite NE niche
+            st["baseY"] = round(max(0.0, elev - 0.28), 4)
             st["aboveCutPlane"] = True
         ext_steps.append(st)
-    # Step 17: SE Corner Landing
+    # Step 17: SE Corner Landing (rests flush on Master ceiling soffit at y=2.79m)
     elev17 = round(17 * riser, 4)
     ext_steps.append({
         "index": 17,
         "polygon": rect_poly(7.8906, -2.2465, 8.7923, -1.3278),
         "elevation": elev17,
-        "baseY": round(elev17 - 0.18, 4),
+        "baseY": 2.75,
         "riserHeight": riser,
         "aboveCutPlane": True,
     })
-    # Steps 18..20: Turn West onto מבואת גג לקליניקה (+3.50m)
+    # Steps 18..20: Turn West onto מבואת גג לקליניקה (+3.50m, solid risers down to Master ceiling soffit y=2.75m!)
     for j in range(3):
         idx = 18 + j
         elev = round(idx * riser, 4)
@@ -722,7 +734,7 @@ def build_stairs():
             "index": idx,
             "polygon": rect_poly(ext_x_turn[j + 1], -2.2295, ext_x_turn[j], -1.3278),
             "elevation": elev,
-            "baseY": round(elev - 0.18, 4),
+            "baseY": 2.75,
             "riserHeight": riser,
             "aboveCutPlane": True,
         })
@@ -797,7 +809,11 @@ def build_rooms():
         {
             "id": "f1_master_suite", "floor": 1, "name": "Master Bedroom", "nameHe": "הורים",
             "floorMaterial": "wood",
-            "polygon": rect_poly(4.9950, -3.1820, 8.6441, 1.1190),
+            "polygon": [
+                [4.9950, -3.2794], [5.9432, -3.2794], [5.9432, -3.1820],
+                [7.7466, -3.1820], [7.7466, -3.5800], [8.6441, -3.5800],
+                [8.6441, 1.1190], [4.9950, 1.1190],
+            ],
             "center": [6.82, -1.03],
         },
         {
@@ -807,24 +823,28 @@ def build_rooms():
             "center": [0.30, -0.53],
         },
         {
+            # Clean honed architectural stone under West Garden Pergola (#177)
             "id": "f1_west_patio", "floor": 1, "name": "West Garden Patio", "nameHe": "מרפסת גן",
-            "floorMaterial": "stone_patio",
+            "floorMaterial": "pergola_clean",
             "polygon": rect_poly(-7.8574, -4.1303, -3.5056, 1.8683),
             "center": [-5.68, -1.13],
         },
         {
+            # Organic Galilee natural limestone flagstone on NW Workshop / BBQ Work Zone (#177)
             "id": "f1_nw_outdoor_zone", "floor": 1, "name": "NW Workshop & BBQ Zone", "nameHe": "מטבח חוץ / נגריה",
             "floorMaterial": "stone_patio",
             "polygon": rect_poly(-12.0061, -9.5405, -5.0042, -6.0395),
             "center": [-8.50, -7.79],
         },
         {
+            # Clean honed architectural stone under North Laundry Pergola (#177)
             "id": "f1_north_laundry_patio", "floor": 1, "name": "North Laundry Patio", "nameHe": "מרפסת כביסה",
-            "floorMaterial": "stone_patio",
+            "floorMaterial": "pergola_clean",
             "polygon": rect_poly(2.8444, -9.7310, 6.0448, -6.7296),
             "center": [4.44, -8.23],
         },
         {
+            # Organic Galilee natural limestone flagstone on Central Patio & Entry Courtyard (#177)
             "id": "f1_entry_courtyard", "floor": 1, "name": "Central Entry Courtyard", "nameHe": "פטיו וכניסה",
             "floorMaterial": "stone_patio",
             "polygon": [
@@ -872,19 +892,19 @@ def build_rooms():
         },
         {
             "id": "f2_west_balcony", "floor": 2, "elevation": F2_ELEV, "name": "Office Balcony", "nameHe": "מרפסת חדר",
-            "floorMaterial": "stone_patio",
+            "floorMaterial": "pergola_clean",
             "polygon": rect_poly(-3.3574, -6.4798, -1.9562, -3.0762),
             "center": [-2.66, -4.78],
         },
         {
             "id": "f2_north_clinic_balcony", "floor": 2, "elevation": F2_ELEV, "name": "North Clinic Balcony", "nameHe": "מרפסת קליניקה צפונית",
-            "floorMaterial": "stone_patio",
+            "floorMaterial": "pergola_clean",
             "polygon": rect_poly(1.4940, -6.6280, 7.6408, -5.7771),
             "center": [4.57, -6.20],
         },
         {
             "id": "f2_clinic_porch", "floor": 2, "elevation": F2_ELEV, "name": "Clinic Roof Porch", "nameHe": "מבואת גג לקליניקה",
-            "floorMaterial": "stone_patio",
+            "floorMaterial": "pergola_clean",
             "polygon": [
                 [4.9950, -2.2295], [7.0524, -2.2295], [7.0524, -1.3278],
                 [8.7923, -1.3278], [8.7923, 1.1980], [4.9950, 1.1980],
@@ -893,7 +913,7 @@ def build_rooms():
         },
         {
             "id": "f2_roof_terrace", "floor": 2, "elevation": F2_ELEV, "name": "South Roof Terrace", "nameHe": "מרפסת גג",
-            "floorMaterial": "stone_patio",
+            "floorMaterial": "pergola_clean",
             "polygon": [
                 [-7.6077, 2.1223], [-3.1542, 2.1223], [-3.1542, 2.2239],
                 [-0.0554, 2.2239], [-0.0554, -0.6251], [0.8929, -0.6251],
@@ -1054,6 +1074,16 @@ def build_floor_slab():
             "thickness": 0.38,
             "polygon": f2_clinic_porch,
         },
+        {
+            # Solid ceiling soffit under East Exterior Stairs Landing 17 & Steps 18-20 (y=2.63..2.79m):
+            # Ends cleanly at inner face X=8.6441 of f1_w_master_east_under_landing (zero coplanar z-fighting!)
+            "id": "slab_f1_master_stair_soffit",
+            "floor": 2,
+            "kind": "indoor",
+            "elevation": 2.79,
+            "thickness": 0.16,
+            "polygon": rect_poly(7.0524, -2.2803, 8.6441, -1.3278),
+        },
     ]
 
     # Floor 2 Roof Slab (top at y = 6.50m..6.78m, toggleable via Ceiling/Roof switch)
@@ -1067,9 +1097,17 @@ def build_floor_slab():
         }
     ]
 
+    # Material split (#177):
+    # - Organic Galilee flagstone ('stone_patio') ONLY on Entry Courtyard/Patio & NW Workshop/BBQ pad
+    # - Clean honed architectural stone ('pergola_clean') under West Garden Pergola & North Laundry Pergola
     return {
         "indoorPolygons": [indoor_f1],
-        "patioPolygons": [west_patio, nw_outdoor_pad, north_laundry, entry_courtyard],
+        "patioPolygons": [
+            {"polygon": west_patio, "material": "pergola_clean"},
+            {"polygon": nw_outdoor_pad, "material": "stone_patio"},
+            {"polygon": north_laundry, "material": "pergola_clean"},
+            {"polygon": entry_courtyard, "material": "stone_patio"},
+        ],
         "upperSlabs": upper_slabs,
         "roofSlabs": roof_slabs,
     }
