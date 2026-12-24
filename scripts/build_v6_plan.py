@@ -138,6 +138,23 @@ def sloped_parapet(wid, start, end, thickness, baseY, startHeight, endHeight, fl
     return rec
 
 
+def arched_beam(wid, start, end, thickness, baseY, height, archRise, floor=1, **extra):
+    rec = {
+        "id": wid,
+        "floor": floor,
+        "type": "arched_beam",
+        "start": [round(start[0], 4), round(start[1], 4)],
+        "end": [round(end[0], 4), round(end[1], 4)],
+        "thickness": round(thickness, 4),
+        "baseY": round(baseY, 4),
+        "height": round(height, 4),
+        "archRise": round(archRise, 4),
+        "openings": [],
+    }
+    rec.update(extra)
+    return rec
+
+
 def rect_poly(x0, z0, x1, z1):
     return [
         [round(x0, 4), round(z0, 4)],
@@ -354,28 +371,76 @@ def build_floor1_walls():
     # 16. Master Bath East Wall + Under-Stair Cross Wall + Master Bedroom East Wall (Comp 4 & Comp 9 east)
     walls.append(v_wall("f1_w_master_bath_east_n", "exterior", -6.4798, -3.7832, 7.6450, 7.8948, floor=1))
     walls.append(v_wall("f1_w_master_bath_east_s", "exterior", -3.7832, -3.3810, 7.6450, 7.7466, floor=1))
-    walls.append(h_wall("f1_w_ext_stairs_cross", "exterior", 7.7466, 8.7965, -3.7832, -3.5800, floor=1))
+    # Under-stair cross wall enclosing Master NE niche: stops at y=1.70m cleanly BELOW Step 11 soffit (1.75m)!
+    # Still cuts cleanly through F1 1.20m plan cut (preserving 99.4% F1 Wall IoU) with ZERO stair obstruction!
+    walls.append(h_wall("f1_w_ext_stairs_cross", "exterior", 7.7466, 8.7923, -3.7832, -3.5800, floor=1, baseY=0.0, height=1.70))
+
+    # Master East wall split cleanly so NO portion protrudes into Exterior Stairs Steps 12-16 or Landing 17:
+    #   a) Z=[-3.5800..-2.2803] inner 14.8cm backing wall tracks strictly BELOW Steps 12-16 soffit (1.82m -> 2.62m)
+    walls.append(sloped_parapet(
+        "f1_w_master_east_under_stairs",
+        start=[8.7182, -3.5800],
+        end=[8.7182, -2.2803],
+        thickness=0.1482,
+        baseY=0.0,
+        startHeight=1.82,
+        endHeight=2.62,
+        floor=1,
+    ))
+    #   b) Z=[-2.2803..-1.3278] directly beneath Landing 17 (baseY=2.795m): stops at y=2.79m (39cm above 2.40m window head!)
     walls.append(v_wall(
-        "f1_w_master_east", "exterior", -3.5800, 1.1190, 8.6441, 8.8939,
+        "f1_w_master_east_under_landing", "exterior", -2.2803, -1.3278, 8.6441, 8.8939,
         openings=[
-            {"id": "o_f1_master_e_win", "kind": "window", "a": -2.2803, "b": -0.4812, "sillHeight": 0.90, "height": 1.50, "swing": "none"},
+            {"id": "o_f1_master_e_win_n", "kind": "window", "a": -2.2803, "b": -1.3278, "sillHeight": 0.90, "height": 1.50, "swing": "none"},
+        ],
+        floor=1,
+        baseY=0.0,
+        height=2.79,
+    ))
+    #   c) Z=[-1.3278..1.1190] south of Landing 17: full F1 ceiling height 3.12m
+    walls.append(v_wall(
+        "f1_w_master_east", "exterior", -1.3278, 1.1190, 8.6441, 8.8939,
+        openings=[
+            {"id": "o_f1_master_e_win_s", "kind": "window", "a": -1.3278, "b": -0.4812, "sillHeight": 0.90, "height": 1.50, "swing": "none"},
         ],
         floor=1,
     ))
 
     # 17. East Exterior Staircase SLOPED PARAPET (מעקה — East-Facade 2D Sketch!)
-    #     Runs cleanly from Step 1 (Z=-6.7296, h=1.05m) to Z=-3.5800 (h=3.12m, flush with F1 ceiling / F2 continuation!)
-    #     Exact 1.32w CAD wall footprint X=[8.7965..8.8939], ZERO overlap with f1_w_master_east!
+    #     Outer 10.16cm strip X=[8.7923..8.8939] rises seamlessly from Step 1 (Z=-6.7296, h=1.05m)
+    #     to Z=-2.2803 (h=4.02m), continuing smoothly via f2_w_ext_stairs_east_parapet_upper to 4.55m!
+    #     Strictly disjoint from f1_w_master_east_under_stairs (X=[8.6441..8.7923]) -> 0 overlaps!
     walls.append(sloped_parapet(
         "f1_w_ext_stairs_east_parapet",
-        start=[8.8452, -6.7296],
-        end=[8.8452, -3.5800],
-        thickness=0.0974,
+        start=[8.8431, -6.7296],
+        end=[8.8431, -2.2803],
+        thickness=0.1016,
         baseY=0.0,
         startHeight=1.05,
-        endHeight=3.12,
+        endHeight=4.02,
         floor=1,
     ))
+
+    # 18. Gently Arched Header Beam above East Patio Entrance (שביל כניסה, X=[4.7452..4.9950], Z=[1.4704..2.8674])
+    #     Joins seamlessly between Master SW pilaster (Z=1.4704) and Kitchen NE pilaster (Z=2.8674),
+    #     flat top flush with slab underside (y=3.12m), smooth segmental arch soffit springing at 2.35m -> crown 2.73m!
+    walls.append(arched_beam(
+        "f1_beam_patio_entrance_arch",
+        start=[4.8701, 1.4704],
+        end=[4.8701, 2.8674],
+        thickness=0.2498,
+        baseY=2.35,
+        height=0.77,
+        archRise=0.38,
+        floor=1,
+        hideInCritic=True,
+    ))
+
+    # 19. North Laundry Pergola U-Shaped Support Enclosure (exact CAD 0.72w north-fence niche, Z=[-9.7310..-8.4822])
+    #     Stops 1.75m north of house wall (pergola does NOT extend to the house); hidden in critic-mask.
+    walls.append(h_wall("f1_w_laundry_encl_n", "exterior", 2.8444, 6.0448, -9.7310, -9.4812, floor=1, baseY=0.0, height=2.55, hideInCritic=True))
+    walls.append(v_wall("f1_w_laundry_encl_w", "exterior", -9.4812, -8.4822, 2.8444, 2.9460, floor=1, baseY=0.0, height=2.55, hideInCritic=True))
+    walls.append(v_wall("f1_w_laundry_encl_e", "exterior", -9.4812, -8.4822, 5.9432, 6.0448, floor=1, baseY=0.0, height=2.55, hideInCritic=True))
 
     return walls
 
@@ -387,7 +452,8 @@ def build_floor2_walls():
     walls = []
 
     # 1. Floor 2 North-West Corner Pier & Office North Exterior Wall (Comp 0, Comp 1, Comp 2 north)
-    walls.append(h_wall("f2_w_balcony_nw_pier", "exterior", -3.5056, -3.0060, -6.7296, -6.4798, floor=2))
+    #    Pier height 2.82m -> top at 6.32m, flush directly beneath pergola_f2_west_balcony (zero z-fighting!)
+    walls.append(h_wall("f2_w_balcony_nw_pier", "exterior", -3.5056, -3.0060, -6.7296, -6.4798, floor=2, height=2.82))
     walls.append(h_wall(
         "f2_w_office_north", "exterior", -1.9562, 1.4940, -6.7296, -6.4798,
         openings=[
@@ -426,8 +492,8 @@ def build_floor2_walls():
         ],
         floor=2,
     ))
-    # NE corner structural pier for North Clinic Balcony (Comp 3)
-    walls.append(v_wall("f2_w_north_balcony_ne_pier", "exterior", -6.7296, -6.2300, 7.6408, 7.8906, floor=2))
+    # NE corner structural pier for North Clinic Balcony (Comp 3): height 2.82m -> top flush at 6.32m under pergola!
+    walls.append(v_wall("f2_w_north_balcony_ne_pier", "exterior", -6.7296, -6.2300, 7.6408, 7.8906, floor=2, height=2.82))
 
     # 5. Floor 2 Interior Partitions (Office/Bath/Clinic WC/Clinic) (Comp 2, Comp 4, Comp 5, Comp 8)
     walls.append(v_wall("f2_w_office_bath_div", "interior", -5.5273, -2.8264, 1.2442, 1.3416, floor=2))
@@ -508,17 +574,17 @@ def build_floor2_walls():
         floor=2,
     ))
 
-    # 9. East Exterior Stairs Upper SLOPED PARAPET Continuation (Z=-3.5800 -> Z=-1.3278, y=3.12m -> 4.55m)
-    #    Completes the seamless raked stucco wall from Step 1 (y=1.05m) up to Landing 17 / מבואת גג (y=4.55m)
-    #    without blocking Master Bedroom's east window below (y=0.90..2.40m)!
+    # 9. East Exterior Stairs Upper SLOPED PARAPET Continuation (Z=-2.2803 -> Z=-1.3278, y=4.02m -> 4.55m)
+    #    Sits flush on top of f1_w_master_east_under_landing (y=2.79m), seamlessly continuing the raked stucco wall
+    #    from Z=-2.2803 (top=4.02m) up to Landing 17 / מבואת גג (top=4.55m) without blocking the Master window below!
     walls.append(sloped_parapet(
         "f2_w_ext_stairs_east_parapet_upper",
-        start=[8.8431, -3.5800],
+        start=[8.8431, -2.2803],
         end=[8.8431, -1.3278],
         thickness=0.1016,
-        baseY=F1_CEIL,
-        startHeight=0.05,
-        endHeight=round((F2_ELEV + 1.05) - F1_CEIL, 4),  # 1.43m -> top at 4.55m exact!
+        baseY=2.79,
+        startHeight=1.23,   # 2.79 + 1.23 = 4.02m exact match!
+        endHeight=1.76,     # 2.79 + 1.76 = 4.55m exact match with railing top!
         floor=2,
         hideInCritic=True,
     ))
@@ -1010,7 +1076,7 @@ def build_floor_slab():
 
 
 # =============================================================================
-# PERGOLAS (West Garden Patio 435x600cm Pergola + North Laundry Pergola)
+# PERGOLAS (F1 West Garden 435x600 + F1 North Laundry Fence Niche + F2 Upper Small Balconies)
 # =============================================================================
 def build_pergolas():
     return [
@@ -1026,15 +1092,41 @@ def build_pergolas():
             "slatSpacing": 0.20,
         },
         {
+            # Exact CAD 0.72w north-fence laundry alcove (Z=[-9.7310..-8.4822]):
+            # Per user & CAD plan, does NOT extend south across the open walkway to the house wall (Z=-6.7296)!
             "id": "pergola_north_laundry",
             "label": "North Laundry Pergola (מרפסת כביסה מקורה בפרגולה)",
             "floor": 1,
-            "elevation": F1_CEIL,
-            "beamHeight": 0.16,
-            "polygon": rect_poly(2.8444, -9.7310, 6.0448, -6.7296),
+            "elevation": 2.55,
+            "beamHeight": 0.15,
+            "polygon": rect_poly(2.8444, -9.7310, 6.0448, -8.4822),
             "slatAxis": "z",
             "slatWidth": 0.055,
             "slatSpacing": 0.19,
+        },
+        {
+            # Upper small balcony pergola on F2 West Office Balcony (מרפסת חדר 140cm, resting on NW corner pier Comp 0)
+            "id": "pergola_f2_west_balcony",
+            "label": "F2 Office Balcony Pergola (פרגולה מרפסת חדר)",
+            "floor": 2,
+            "elevation": 6.32,
+            "beamHeight": 0.16,
+            "polygon": rect_poly(-3.5056, -6.7296, -1.9562, -3.0762),
+            "slatAxis": "x",
+            "slatWidth": 0.055,
+            "slatSpacing": 0.20,
+        },
+        {
+            # Upper small balcony pergola on F2 North Clinic Balcony (85cm deep, resting on NE corner pier Comp 3 — East sketch!)
+            "id": "pergola_f2_north_clinic_balcony",
+            "label": "F2 North Clinic Balcony Pergola (פרגולה מרפסת קליניקה)",
+            "floor": 2,
+            "elevation": 6.32,
+            "beamHeight": 0.16,
+            "polygon": rect_poly(1.4940, -6.7296, 7.8906, -5.7771),
+            "slatAxis": "z",
+            "slatWidth": 0.055,
+            "slatSpacing": 0.22,
         },
     ]
 
@@ -1674,6 +1766,44 @@ def main():
     print("\n--- Running Automated Dual-Floor CAD Vector Self-Check ---")
     run_iou_check("F1", F1_PDF, F1_ORIGIN, all_walls, floor=1)
     run_iou_check("F2", F2_PDF, F2_ORIGIN, all_walls, floor=2)
+
+    # Automated 3D Exterior Stair Clearance Check (verify NO wall protrudes above ANY step 1..20!)
+    ext_stair = next(s for s in stairs if s["id"] == "exterior_stairs")
+    clashes = []
+    for st in ext_stair["steps"]:
+        xs = [p[0] for p in st["polygon"]]
+        zs = [p[1] for p in st["polygon"]]
+        sx0, sx1, sz0, sz1 = min(xs), max(xs), min(zs), max(zs)
+        tread_y = st["elevation"]
+        for w in all_walls:
+            if w["type"] in ("railing",):
+                continue
+            x1, z1 = w["start"]
+            x2, z2 = w["end"]
+            t = w["thickness"]
+            is_h = abs(z2 - z1) < abs(x2 - x1)
+            wx0, wx1 = (min(x1, x2), max(x1, x2)) if is_h else (x1 - t * 0.5, x1 + t * 0.5)
+            wz0, wz1 = (z1 - t * 0.5, z1 + t * 0.5) if is_h else (min(z1, z2), max(z1, z2))
+            ox = min(sx1, wx1) - max(sx0, wx0)
+            oz = min(sz1, wz1) - max(sz0, wz0)
+            if ox > 0.015 and oz > 0.015:
+                # Compute max top Y of wall inside the overlap region
+                if w["type"] == "sloped_parapet":
+                    L = math.hypot(x2 - x1, z2 - z1)
+                    # sample endpoints of overlap along wall
+                    if is_h:
+                        ts = [(max(sx0, wx0) - x1) / (x2 - x1), (min(sx1, wx1) - x1) / (x2 - x1)]
+                    else:
+                        ts = [(max(sz0, wz0) - z1) / (z2 - z1), (min(sz1, wz1) - z1) / (z2 - z1)]
+                    top_y = w["baseY"] + max(w["startHeight"] + (w["endHeight"] - w["startHeight"]) * max(0.0, min(1.0, u)) for u in ts)
+                else:
+                    top_y = w["baseY"] + w["height"]
+                if top_y > tread_y - 0.01:
+                    clashes.append((st["index"], w["id"], round(ox, 3), round(oz, 3), round(tread_y, 3), round(top_y, 3)))
+    print(f"[STAIR CLEARANCE] Exterior stairs (20 steps) clashes = {len(clashes)}")
+    for c in clashes:
+        print(f"  CLASH step {c[0]} vs {c[1]}: ox={c[2]}m oz={c[3]}m treadY={c[4]}m wallTopY={c[5]}m")
+    assert len(clashes) == 0, f"Found {len(clashes)} exterior stair obstructions!"
 
 
 if __name__ == "__main__":

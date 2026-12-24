@@ -19,6 +19,7 @@ venv/
 # Temporary verification captures & bulky debug diffs
 critic/captures/
 critic/output/
+critic/*_diff.png
 critic/*alignment_diff.png
 critic/cad_wall_mask_debug.png
 critic/report.json

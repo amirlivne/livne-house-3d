@@ -986,18 +986,18 @@ export class FurnitureBuilder {
 
   _buildSteppingStone(item, w, d, h) {
     const g = this._createLocalGroup(item);
-    const thick = Math.max(0.025, Math.min(0.06, Number(item.height) || 0.036));
+    const thick = Math.max(0.032, Math.min(0.06, Number(item.height) || 0.045));
     if (Array.isArray(item.polygon) && item.polygon.length >= 3) {
       const geo = extrudeXZPolygon(item.polygon, thick);
       if (geo) {
-        const mesh = this._addPart(g, geo, -g.position.x, 0, -g.position.z, 'floor_stone_patio', { castShadow: false });
+        const mesh = this._addPart(g, geo, -g.position.x, 0, -g.position.z, 'stepping_stone', { castShadow: true });
         if (mesh) g.rotation.y = 0;
       }
       return;
     }
     const geo = new THREE.CylinderGeometry(1, 1.03, thick, 20);
     geo.scale(w * 0.5, 1, d * 0.5);
-    this._addPart(g, geo, 0, thick * 0.5, 0, 'floor_stone_patio', { castShadow: false });
+    this._addPart(g, geo, 0, thick * 0.5, 0, 'stepping_stone', { castShadow: true });
   }
 
   setVisible(visible) {

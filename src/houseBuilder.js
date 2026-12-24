@@ -111,6 +111,105 @@ function createFlatPolygonGeometry(pointsXZ, holesXZ = null) {
   return geo;
 }
 
+/**
+ * Generates an organic chiseled natural limestone stepping stone (אבן מדרך טבעית)
+ * with deterministic multi-harmonic cleft contour and beveled top edge.
+ * Top surface sits at y = thick (bottom at y = 0).
+ */
+function createOrganicSteppingStoneGeometry(rx, rz, thick, seed = 1) {
+  const segs = 24;
+  const bevelT = Math.min(0.009, thick * 0.24);
+  const bevelS = Math.min(0.016, Math.min(rx, rz) * 0.08);
+  const coreDepth = Math.max(0.01, thick - bevelT * 2);
+
+  // Deterministic phases per stone so each stepping stone has its own hand-quarried silhouette
+  const p1 = (seed * 1.73) % 6.283;
+  const p2 = (seed * 2.91 + 1.1) % 6.283;
+  const p3 = (seed * 4.17 + 2.3) % 6.283;
+  const p4 = (seed * 5.43 + 0.7) % 6.283;
+
+  const shape = new THREE.Shape();
+  for (let i = 0; i < segs; i++) {
+    const a = (i / segs) * Math.PI * 2;
+    const wobble =
+      1.0 +
+      0.048 * Math.sin(a * 2 + p1) +
+      0.042 * Math.cos(a * 3 + p2) +
+      0.026 * Math.sin(a * 5 + p3) +
+      0.016 * Math.cos(a * 7 + p4);
+    const x = Math.cos(a) * Math.max(0.08, rx - bevelS) * wobble;
+    const y = Math.sin(a) * Math.max(0.08, rz - bevelS) * wobble;
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: coreDepth,
+    bevelEnabled: true,
+    bevelThickness: bevelT,
+    bevelSize: bevelS,
+    bevelSegments: 2,
+    curveSegments: 1,
+  });
+  // Shift along +Z so geometry spans z = [0 .. thick], then rotateX(-PI/2) => y = [0 .. thick]
+  geo.translate(0, 0, bevelT);
+  geo.rotateX(-Math.PI / 2);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Generates a gently arched header beam geometry (local X in [0..length], Y in [0..beamH], Z in [-thickness/2..+thickness/2])
+ * with a smooth circular segmental arch underside (springing at y=0, rising to y=archRise at mid-span)
+ * and a flat top at y=beamH (or optional gentle topArchRise).
+ */
+function createArchedBeamGeometry(length, beamH, thickness, archRise, topArchRise = 0) {
+  const safeLen = Math.max(0.1, length);
+  const safeH = Math.max(0.12, beamH);
+  const maxRise = Math.max(0.02, safeH - 0.12);
+  const r = Math.min(maxRise, Math.max(0.02, archRise));
+
+  const halfL = safeLen * 0.5;
+  const radius = (halfL * halfL + r * r) / (2 * r);
+  const centerY = r - radius;
+  const segs = 32;
+
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  for (let i = 1; i <= segs; i++) {
+    const x = (safeLen * i) / segs;
+    const dx = x - halfL;
+    const underY = Math.max(0, centerY + Math.sqrt(Math.max(0, radius * radius - dx * dx)));
+    shape.lineTo(x, underY);
+  }
+  shape.lineTo(safeLen, safeH);
+
+  if (topArchRise > 0.01) {
+    const tr = Math.min(safeH * 0.5, topArchRise);
+    const tRad = (halfL * halfL + tr * tr) / (2 * tr);
+    const tCy = safeH + tr - tRad;
+    for (let i = segs - 1; i >= 0; i--) {
+      const x = (safeLen * i) / segs;
+      const dx = x - halfL;
+      const topY = tCy + Math.sqrt(Math.max(0, tRad * tRad - dx * dx));
+      shape.lineTo(x, topY);
+    }
+  } else {
+    shape.lineTo(0, safeH);
+  }
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: thickness,
+    bevelEnabled: false,
+    curveSegments: 1,
+  });
+  geo.translate(0, 0, -thickness * 0.5);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function makeFloorBucket(level) {
   const container = new THREE.Group();
   container.name = `floor${level}Group`;
@@ -226,6 +325,7 @@ export class HouseBuilder {
 
   _registerMesh(mesh, {
     materialKey,
+    materialKeys = null,
     criticRole = null,
     castShadow = true,
     receiveShadow = true,
@@ -237,6 +337,7 @@ export class HouseBuilder {
     mesh.castShadow = castShadow;
     mesh.receiveShadow = receiveShadow;
     mesh.userData.materialKey = materialKey;
+    mesh.userData.materialKeys = Array.isArray(materialKeys) ? materialKeys : null;
     mesh.userData.criticRole = criticRole;
     mesh.userData.hideInCritic = hideInCritic;
     mesh.userData.floor = floor;
@@ -628,19 +729,26 @@ export class HouseBuilder {
       const geo = createExtrudedPolygonGeometry(slab.polygon, thick, holes);
       if (!geo) continue;
 
-      let matKey = 'slab_foundation';
+      let topMatKey = 'slab_foundation';
       if (slab.kind === 'terrace' || slab.kind === 'balcony') {
-        matKey = 'terrace_tile';
+        topMatKey = 'terrace_tile';
       } else if (slab.kind === 'roof_inaccessible') {
-        matKey = 'roof_membrane';
+        topMatKey = 'roof_membrane';
       } else if (slab.kind === 'indoor') {
-        matKey = 'floor_porcelain_tile';
+        topMatKey = 'floor_porcelain_tile';
       }
 
-      const mesh = new THREE.Mesh(geo, this.materialLib.getMaterial(matKey));
+      // Group 0 (top/bottom caps) uses the floor/terrace finish; Group 1 (vertical perimeter fascia)
+      // uses uniform natural mineral plaster ('wall_exterior') so zero contrasting stripe appears between F1 & F2!
+      const matKeys = [topMatKey, 'wall_exterior'];
+      const mesh = new THREE.Mesh(
+        geo,
+        matKeys.map((k) => this.materialLib.getMaterial(k))
+      );
       mesh.position.y = elev - thick;
       this._registerMesh(mesh, {
-        materialKey: matKey,
+        materialKey: topMatKey,
+        materialKeys: matKeys,
         castShadow: true,
         receiveShadow: true,
         addSketchEdges: true,
@@ -709,20 +817,27 @@ export class HouseBuilder {
 
     // Ground-level outdoor stepping stones & patio pads inside outdoorFeatures[] (always grounded on yard)
     const outdoorFeatures = Array.isArray(planData?.outdoorFeatures) ? planData.outdoorFeatures : [];
+    const stoneVariants = ['stepping_stone', 'stepping_stone_warm', 'stepping_stone_pale'];
+    let stoneIdx = 0;
     for (const feat of outdoorFeatures) {
       if (!feat || !feat.kind) continue;
       const kind = String(feat.kind).toLowerCase();
       if (kind !== 'stepping_stone' && kind !== 'paver' && kind !== 'patio_pad') continue;
       const fl = this._itemFloor(feat);
-      const matKey = this.materialLib.getFloorMaterialKey(feat.material || 'stone_patio');
-      const thick = Math.max(0.025, Number(feat.height ?? feat.thickness ?? 0.04));
-      // Default top at y = -0.003m: cleanly above Lawn (-0.035m) & Real World (-0.045m),
+      const isSteppingStone = kind === 'stepping_stone' || kind === 'paver';
+      const matKey = isSteppingStone
+        ? stoneVariants[stoneIdx % stoneVariants.length]
+        : this.materialLib.getFloorMaterialKey(feat.material || 'stone_patio');
+      stoneIdx += 1;
+
+      const thick = Math.max(0.032, Number(feat.height ?? feat.thickness ?? 0.045));
+      // Default top at y = -0.002m: cleanly above Lawn (-0.035m) & Real World (-0.045m),
       // while staying cleanly below Floor 1 CAD underlay (+0.004m) so zero z-fighting when CAD is ON.
       const baseY = Number.isFinite(feat.baseY)
         ? Number(feat.baseY)
         : Number.isFinite(feat.yBase)
           ? Number(feat.yBase)
-          : -0.003 - thick;
+          : -0.002 - thick;
 
       if (Array.isArray(feat.polygon) && feat.polygon.length >= 3) {
         const geo = createExtrudedPolygonGeometry(feat.polygon, thick);
@@ -731,7 +846,7 @@ export class HouseBuilder {
         mesh.position.y = baseY;
         this._registerMesh(mesh, {
           materialKey: matKey,
-          castShadow: false,
+          castShadow: isSteppingStone,
           receiveShadow: true,
           addSketchEdges: true,
           hideInCritic: true,
@@ -741,18 +856,19 @@ export class HouseBuilder {
       } else if (Array.isArray(feat.center) && feat.center.length >= 2) {
         const rx = Math.max(0.12, Number(feat.width ?? 0.6) * 0.5);
         const rz = Math.max(0.12, Number(feat.depth ?? 0.4) * 0.5);
-        const geo = new THREE.CylinderGeometry(1, 1.03, thick, 20);
-        geo.scale(rx, 1, rz);
+        const seed = stoneIdx * 13.7 + Number(feat.center[0]) * 3.1 + Number(feat.center[1]) * 5.3;
+        const geo = createOrganicSteppingStoneGeometry(rx, rz, thick, seed);
         const mesh = new THREE.Mesh(geo, this.materialLib.getMaterial(matKey));
-        mesh.position.set(Number(feat.center[0]), baseY + thick * 0.5, Number(feat.center[1]));
+        mesh.position.set(Number(feat.center[0]), baseY, Number(feat.center[1]));
         if (Number.isFinite(feat.rotationDeg)) {
           mesh.rotation.y = -(Number(feat.rotationDeg) * Math.PI) / 180;
         }
         this._registerMesh(mesh, {
           materialKey: matKey,
-          castShadow: false,
+          castShadow: isSteppingStone,
           receiveShadow: true,
           addSketchEdges: true,
+          edgeThreshold: 28,
           hideInCritic: true,
           floor: fl,
         });
@@ -777,6 +893,7 @@ export class HouseBuilder {
       const bucket = this.floorGroups[fl] || this.floorGroups[1];
 
       const isParapet = wall.type === 'parapet';
+      const hideWallInCritic = isParapet || Boolean(wall.hideInCritic);
 
       // Case 1: Polygon Wall / Column / Shaft / Parapet
       if (Array.isArray(wall.polygon) && wall.polygon.length >= 3) {
@@ -791,7 +908,7 @@ export class HouseBuilder {
           castShadow: true,
           receiveShadow: true,
           addSketchEdges: true,
-          hideInCritic: isParapet,
+          hideInCritic: hideWallInCritic,
           floor: fl,
         });
         bucket.walls.add(mesh);
@@ -813,6 +930,17 @@ export class HouseBuilder {
       // Special Architectural Type: Sloped / Raked Exterior Stair Parapet (מעקה)
       if (wall.type === 'sloped_parapet') {
         this._buildSlopedParapet(bucket.walls, wall, x1, z1, baseY, length, thickness, angleY, matKey, fl);
+        continue;
+      }
+
+      // Special Architectural Type: Gently Arched Header Beam (e.g. patio entrance beam)
+      if (
+        wall.type === 'arched_beam' ||
+        wall.type === 'arched_header' ||
+        wall.type === 'arch' ||
+        (Number(wall.archRise) > 0.01 && (!Array.isArray(wall.openings) || wall.openings.length === 0))
+      ) {
+        this._buildArchedBeam(bucket.lintels, wall, x1, z1, baseY, wallH, length, thickness, angleY, matKey, fl);
         continue;
       }
 
@@ -863,7 +991,7 @@ export class HouseBuilder {
             castShadow: true,
             receiveShadow: true,
             addSketchEdges: true,
-            hideInCritic: isParapet,
+            hideInCritic: hideWallInCritic,
             floor: fl,
           });
           wallGroup.add(pierMesh);
@@ -890,22 +1018,40 @@ export class HouseBuilder {
           wallGroup.add(sillMesh);
         }
 
-        // 3. Solid Lintel / Header above opening (hidden in critic-mask)
+        // 3. Solid Lintel / Header above opening (supports optional gentle segmental arch soffit; hidden in critic-mask)
         const lintelH = wallH - topY;
         if (lintelH > 0.005) {
-          const lintelGeo = new THREE.BoxGeometry(oW, lintelH, thickness);
-          const lintelMesh = new THREE.Mesh(lintelGeo, this.materialLib.getMaterial(matKey));
-          lintelMesh.position.set(oStart + oW * 0.5, topY + lintelH * 0.5, 0);
-          this._registerMesh(lintelMesh, {
-            materialKey: matKey,
-            criticRole: 'wall',
-            castShadow: true,
-            receiveShadow: true,
-            addSketchEdges: true,
-            hideInCritic: true,
-            floor: fl,
-          });
-          lintelGroup.add(lintelMesh);
+          const opArchRise = Number(op.archRise ?? (op.kind === 'arched_opening' ? 0.3 : 0));
+          if (opArchRise > 0.01 && lintelH > 0.14) {
+            const archGeo = createArchedBeamGeometry(oW, lintelH, thickness, opArchRise, Number(op.topArchRise ?? 0));
+            const archMesh = new THREE.Mesh(archGeo, this.materialLib.getMaterial(matKey));
+            archMesh.position.set(oStart, topY, 0);
+            this._registerMesh(archMesh, {
+              materialKey: matKey,
+              criticRole: 'wall',
+              castShadow: true,
+              receiveShadow: true,
+              addSketchEdges: true,
+              edgeThreshold: 20,
+              hideInCritic: true,
+              floor: fl,
+            });
+            lintelGroup.add(archMesh);
+          } else {
+            const lintelGeo = new THREE.BoxGeometry(oW, lintelH, thickness);
+            const lintelMesh = new THREE.Mesh(lintelGeo, this.materialLib.getMaterial(matKey));
+            lintelMesh.position.set(oStart + oW * 0.5, topY + lintelH * 0.5, 0);
+            this._registerMesh(lintelMesh, {
+              materialKey: matKey,
+              criticRole: 'wall',
+              castShadow: true,
+              receiveShadow: true,
+              addSketchEdges: true,
+              hideInCritic: true,
+              floor: fl,
+            });
+            lintelGroup.add(lintelMesh);
+          }
         }
 
         // 4. Architectural Opening Assembly
@@ -926,7 +1072,7 @@ export class HouseBuilder {
           castShadow: true,
           receiveShadow: true,
           addSketchEdges: true,
-          hideInCritic: isParapet,
+          hideInCritic: hideWallInCritic,
           floor: fl,
         });
         wallGroup.add(pierMesh);
@@ -1018,6 +1164,44 @@ export class HouseBuilder {
       floor,
     });
     g.add(capMesh);
+  }
+
+  /**
+   * Builds a gently arched stucco header beam spanning from `start` to `end`
+   * with a smooth circular segmental arch underside (`soffitY` rising by `archRise` at mid-span)
+   * and a flat top flush with the adjacent mineral-plaster facade.
+   */
+  _buildArchedBeam(parentGroup, wall, x1, z1, baseY, wallH, length, thickness, angleY, matKey, floor) {
+    const topY = baseY + wallH;
+    const soffitY = Number.isFinite(wall.soffitY)
+      ? Number(wall.soffitY)
+      : Number.isFinite(wall.springY)
+        ? Number(wall.springY)
+        : baseY;
+    const beamH = Math.max(0.16, topY - soffitY);
+    const archRise = Number(wall.archRise ?? 0.32);
+    const topArchRise = Number(wall.topArchRise ?? 0);
+
+    const g = new THREE.Group();
+    g.position.set(x1, soffitY, z1);
+    g.rotation.y = angleY;
+    g.userData.wallId = wall.id;
+    parentGroup.add(g);
+
+    const geo = createArchedBeamGeometry(length, beamH, thickness, archRise, topArchRise);
+    const mesh = new THREE.Mesh(geo, this.materialLib.getMaterial(matKey));
+    mesh.userData.wallId = wall.id;
+    this._registerMesh(mesh, {
+      materialKey: matKey,
+      criticRole: 'wall',
+      castShadow: true,
+      receiveShadow: true,
+      addSketchEdges: true,
+      edgeThreshold: 20,
+      hideInCritic: wall.hideInCritic !== false,
+      floor,
+    });
+    g.add(mesh);
   }
 
   _buildBalustradeRailing(parentGroup, wall, x1, z1, baseY, length, height, thickness, angleY, floor) {
@@ -1543,9 +1727,9 @@ export class HouseBuilder {
   _buildPergolas(planData) {
     const pergolas = Array.isArray(planData?.pergolas) ? planData.pergolas : [];
     for (const pg of pergolas) {
-      const fl = pg.floor === 2 ? 2 : 1;
+      const fl = pg.floor === 2 || pg.floor === '2' || Number(pg.elevation ?? pg.baseY ?? pg.yBase) >= 4.5 ? 2 : 1;
       const bucket = this.floorGroups[fl] || this.floorGroups[1];
-      const elev = Number(pg.elevation ?? pg.baseY ?? (this.floorHeights[1] ?? 3.12));
+      const elev = Number(pg.elevation ?? pg.baseY ?? pg.yBase ?? (fl === 2 ? 6.35 : (this.floorHeights[1] ?? 3.12)));
       const beamH = Math.max(0.08, Number(pg.beamHeight ?? pg.height ?? 0.16));
 
       // Case 1: Explicit slat polygons provided by CAD extractor
@@ -1646,10 +1830,15 @@ export class HouseBuilder {
           const thick = Math.max(0.14, Number(slab.thickness ?? 0.26));
           const geo = createExtrudedPolygonGeometry(slab.polygon, thick, slab.holes || null);
           if (!geo) continue;
-          const mesh = new THREE.Mesh(geo, this.materialLib.getMaterial('ceiling'));
+          const matKeys = ['ceiling', 'wall_exterior'];
+          const mesh = new THREE.Mesh(
+            geo,
+            matKeys.map((k) => this.materialLib.getMaterial(k))
+          );
           mesh.position.y = elev;
           this._registerMesh(mesh, {
             materialKey: 'ceiling',
+            materialKeys: matKeys,
             castShadow: true,
             receiveShadow: true,
             addSketchEdges: true,
@@ -1930,11 +2119,17 @@ export class HouseBuilder {
         continue;
       }
       mesh.visible = true;
-      mesh.material = this.materialLib.getMaterial(
-        mesh.userData.materialKey,
-        mode,
-        mesh.userData.criticRole
-      );
+      if (Array.isArray(mesh.userData.materialKeys) && !isCritic) {
+        mesh.material = mesh.userData.materialKeys.map((k) =>
+          this.materialLib.getMaterial(k, mode, mesh.userData.criticRole)
+        );
+      } else {
+        mesh.material = this.materialLib.getMaterial(
+          mesh.userData.materialKey,
+          mode,
+          mesh.userData.criticRole
+        );
+      }
     }
 
     for (const bar of this.criticOnlyMeshes) {

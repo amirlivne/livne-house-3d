@@ -33,10 +33,11 @@ function finalizeTexture(canvas, repeatX = 1, repeatY = 1, isColor = true) {
 }
 
 /**
- * Warm architectural stucco / plaster diffuse + bump maps
+ * Uniform natural warm Galilee mineral plaster (טיח מינרלי טבעי) diffuse + bump maps.
+ * Fine quartz mineral grain + soft limewash trowel clouds, used uniformly inside & outside.
  */
 function createPlasterTextures(baseRgb, grainStrength = 10, seed = 101) {
-  const size = 256;
+  const size = 512;
   const colCanvas = makeCanvas(size);
   const bumpCanvas = makeCanvas(size);
   const cCtx = colCanvas.getContext('2d');
@@ -48,14 +49,16 @@ function createPlasterTextures(baseRgb, grainStrength = 10, seed = 101) {
 
   for (let i = 0; i < size * size; i++) {
     const n = (rand() - 0.5) * 2 * grainStrength;
-    const fine = (rand() - 0.5) * (grainStrength * 0.6);
+    const fine = (rand() - 0.5) * (grainStrength * 0.65);
+    // Subtle warm/cool mineral quartz speck
+    const speck = rand() > 0.985 ? (rand() > 0.5 ? 11 : -13) : 0;
     const idx = i * 4;
-    cImg.data[idx] = Math.min(255, Math.max(0, baseRgb[0] + n + fine));
-    cImg.data[idx + 1] = Math.min(255, Math.max(0, baseRgb[1] + n + fine));
-    cImg.data[idx + 2] = Math.min(255, Math.max(0, baseRgb[2] + n + fine));
+    cImg.data[idx] = Math.min(255, Math.max(0, baseRgb[0] + n + fine + speck));
+    cImg.data[idx + 1] = Math.min(255, Math.max(0, baseRgb[1] + n * 0.96 + fine + speck));
+    cImg.data[idx + 2] = Math.min(255, Math.max(0, baseRgb[2] + n * 0.92 + fine + speck));
     cImg.data[idx + 3] = 255;
 
-    const bVal = Math.min(255, Math.max(0, 128 + n * 4.5));
+    const bVal = Math.min(255, Math.max(0, 128 + n * 5.2 + speck * 1.4));
     bImg.data[idx] = bVal;
     bImg.data[idx + 1] = bVal;
     bImg.data[idx + 2] = bVal;
@@ -65,21 +68,198 @@ function createPlasterTextures(baseRgb, grainStrength = 10, seed = 101) {
   cCtx.putImageData(cImg, 0, 0);
   bCtx.putImageData(bImg, 0, 0);
 
-  // Subtle trowel clouds
-  cCtx.globalAlpha = 0.04;
-  for (let k = 0; k < 24; k++) {
+  // Soft seamless hand-troweled mineral limewash clouds (wrapped across tile borders)
+  for (let k = 0; k < 42; k++) {
     const x = rand() * size;
     const y = rand() * size;
-    const r = 20 + rand() * 55;
-    cCtx.fillStyle = rand() > 0.5 ? '#ffffff' : '#6c6458';
-    cCtx.beginPath();
-    cCtx.arc(x, y, r, 0, Math.PI * 2);
-    cCtx.fill();
+    const r = 28 + rand() * 78;
+    const light = rand() > 0.48;
+    cCtx.fillStyle = light ? 'rgba(246, 241, 232, 0.045)' : 'rgba(138, 124, 106, 0.04)';
+    bCtx.fillStyle = light ? 'rgba(162, 162, 162, 0.05)' : 'rgba(98, 98, 98, 0.05)';
+    for (const ox of [-size, 0, size]) {
+      for (const oy of [-size, 0, size]) {
+        if (x + ox + r < 0 || x + ox - r > size || y + oy + r < 0 || y + oy - r > size) continue;
+        cCtx.beginPath();
+        cCtx.arc(x + ox, y + oy, r, 0, Math.PI * 2);
+        cCtx.fill();
+        bCtx.beginPath();
+        bCtx.arc(x + ox, y + oy, r, 0, Math.PI * 2);
+        bCtx.fill();
+      }
+    }
   }
 
   return {
-    map: finalizeTexture(colCanvas, 0.5, 0.5, true),
-    bumpMap: finalizeTexture(bumpCanvas, 0.5, 0.5, false),
+    map: finalizeTexture(colCanvas, 0.45, 0.45, true),
+    bumpMap: finalizeTexture(bumpCanvas, 0.45, 0.45, false),
+  };
+}
+
+/**
+ * Natural Galilee limestone / travertine organic flagstone paving (אבן מדרך טבעית / אבן טבעית).
+ * Seamless Voronoi polygonal stone slabs with earthy mortar joints, warm stone tone variation,
+ * sedimentary mineral veins, and chiseled matte stone bump map (no sterile square tile grid).
+ */
+function createNaturalFlagstoneTextures(seed = 240) {
+  const size = 512;
+  const colCanvas = makeCanvas(size);
+  const bumpCanvas = makeCanvas(size);
+  const cCtx = colCanvas.getContext('2d');
+  const bCtx = bumpCanvas.getContext('2d');
+  const rand = mulberry32(seed);
+
+  // Jittered 5x5 periodic Voronoi seeds => 25 organic hand-laid natural limestone flagstones per tile
+  const gridN = 5;
+  const cell = size / gridN;
+  const sites = [];
+  const palette = [
+    [221, 211, 194], // Warm Galilee cream limestone
+    [212, 199, 179], // Natural sand limestone
+    [203, 189, 167], // Weathered travertine ochre
+    [227, 219, 204], // Pale chalk limestone
+    [196, 183, 164], // Earthy warm taupe stone
+    [217, 206, 187], // Soft buff flagstone
+  ];
+
+  for (let gy = 0; gy < gridN; gy++) {
+    for (let gx = 0; gx < gridN; gx++) {
+      const sx = (gx + 0.18 + rand() * 0.64) * cell;
+      const sy = (gy + 0.18 + rand() * 0.64) * cell;
+      const base = palette[Math.floor(rand() * palette.length)];
+      const shift = (rand() - 0.5) * 14;
+      sites.push({
+        x: sx,
+        y: sy,
+        r: Math.min(255, Math.max(0, base[0] + shift)),
+        g: Math.min(255, Math.max(0, base[1] + shift * 0.94)),
+        b: Math.min(255, Math.max(0, base[2] + shift * 0.88)),
+        veinAngle: rand() * Math.PI,
+        veinFreq: 0.04 + rand() * 0.05,
+        phase: rand() * 6.28,
+      });
+    }
+  }
+
+  const cImg = cCtx.createImageData(size, size);
+  const bImg = bCtx.createImageData(size, size);
+  const groutRgb = [154, 144, 128];
+  const halfSize = size * 0.5;
+
+  for (let py = 0; py < size; py++) {
+    for (let px = 0; px < size; px++) {
+      let d1 = 1e9;
+      let d2 = 1e9;
+      let bestIdx = 0;
+
+      for (let s = 0; s < sites.length; s++) {
+        let dx = px - sites[s].x;
+        let dy = py - sites[s].y;
+        if (dx > halfSize) dx -= size;
+        else if (dx < -halfSize) dx += size;
+        if (dy > halfSize) dy -= size;
+        else if (dy < -halfSize) dy += size;
+        const dist = Math.hypot(dx, dy);
+        if (dist < d1) {
+          d2 = d1;
+          d1 = dist;
+          bestIdx = s;
+        } else if (dist < d2) {
+          d2 = dist;
+        }
+      }
+
+      const edgeDist = (d2 - d1) * 0.5; // Approximate distance to Voronoi joint
+      const idx = (py * size + px) * 4;
+      const grain = (rand() - 0.5) * 15;
+      const site = sites[bestIdx];
+
+      // Subtle stone sedimentary veining & surface texture
+      const proj = px * Math.cos(site.veinAngle) + py * Math.sin(site.veinAngle);
+      const vein = Math.sin(proj * site.veinFreq + site.phase) * 5.5;
+      const microPit = rand() > 0.975 ? -14 : 0;
+
+      if (edgeDist < 2.2) {
+        // Earthy sand/limestone mortar joint
+        const gNoise = (rand() - 0.5) * 14;
+        cImg.data[idx] = Math.min(255, Math.max(0, groutRgb[0] + gNoise));
+        cImg.data[idx + 1] = Math.min(255, Math.max(0, groutRgb[1] + gNoise));
+        cImg.data[idx + 2] = Math.min(255, Math.max(0, groutRgb[2] + gNoise));
+        cImg.data[idx + 3] = 255;
+
+        const bv = Math.min(255, Math.max(0, 56 + gNoise * 2));
+        bImg.data[idx] = bv;
+        bImg.data[idx + 1] = bv;
+        bImg.data[idx + 2] = bv;
+        bImg.data[idx + 3] = 255;
+      } else {
+        // Soft chiseled stone bevel darkening right near joint
+        const bevelFactor = edgeDist < 6.0 ? (edgeDist - 2.2) / 3.8 : 1.0;
+        const edgeShade = (bevelFactor - 1.0) * 20;
+        cImg.data[idx] = Math.min(255, Math.max(0, site.r + grain + vein + edgeShade + microPit));
+        cImg.data[idx + 1] = Math.min(255, Math.max(0, site.g + grain * 0.95 + vein * 0.9 + edgeShade + microPit));
+        cImg.data[idx + 2] = Math.min(255, Math.max(0, site.b + grain * 0.9 + vein * 0.8 + edgeShade + microPit));
+        cImg.data[idx + 3] = 255;
+
+        const bv = Math.min(255, Math.max(0, 125 + bevelFactor * 88 + grain * 2.2 + microPit * 2.5));
+        bImg.data[idx] = bv;
+        bImg.data[idx + 1] = bv;
+        bImg.data[idx + 2] = bv;
+        bImg.data[idx + 3] = 255;
+      }
+    }
+  }
+
+  cCtx.putImageData(cImg, 0, 0);
+  bCtx.putImageData(bImg, 0, 0);
+
+  return {
+    map: finalizeTexture(colCanvas, 0.42, 0.42, true),
+    bumpMap: finalizeTexture(bumpCanvas, 0.42, 0.42, false),
+  };
+}
+
+/**
+ * Single-slab natural chiseled Galilee limestone texture for individual stepping stones (אבן מדרך טבעית).
+ * Zero tile grid lines — pure organic cleft limestone grain, subtle mineral veining & matte texture.
+ */
+function createSteppingStoneTextures(baseRgb = [219, 209, 191], seed = 275) {
+  const size = 256;
+  const colCanvas = makeCanvas(size);
+  const bumpCanvas = makeCanvas(size);
+  const cCtx = colCanvas.getContext('2d');
+  const bCtx = bumpCanvas.getContext('2d');
+  const cImg = cCtx.createImageData(size, size);
+  const bImg = bCtx.createImageData(size, size);
+  const rand = mulberry32(seed);
+
+  for (let py = 0; py < size; py++) {
+    for (let px = 0; px < size; px++) {
+      const idx = (py * size + px) * 4;
+      const n = (rand() - 0.5) * 18;
+      const wave =
+        Math.sin(px * 0.045 + Math.sin(py * 0.03) * 1.4) * 6.5 +
+        Math.cos(py * 0.055 - px * 0.02) * 4.5;
+      const pit = rand() > 0.972 ? -18 : rand() > 0.985 ? 12 : 0;
+
+      cImg.data[idx] = Math.min(255, Math.max(0, baseRgb[0] + n + wave + pit));
+      cImg.data[idx + 1] = Math.min(255, Math.max(0, baseRgb[1] + n * 0.95 + wave * 0.92 + pit));
+      cImg.data[idx + 2] = Math.min(255, Math.max(0, baseRgb[2] + n * 0.88 + wave * 0.85 + pit));
+      cImg.data[idx + 3] = 255;
+
+      const bv = Math.min(255, Math.max(0, 140 + n * 3.5 + wave * 4.0 + pit * 3.0));
+      bImg.data[idx] = bv;
+      bImg.data[idx + 1] = bv;
+      bImg.data[idx + 2] = bv;
+      bImg.data[idx + 3] = 255;
+    }
+  }
+
+  cCtx.putImageData(cImg, 0, 0);
+  bCtx.putImageData(bImg, 0, 0);
+
+  return {
+    map: finalizeTexture(colCanvas, 0.85, 0.85, true),
+    bumpMap: finalizeTexture(bumpCanvas, 0.85, 0.85, false),
   };
 }
 
@@ -319,12 +499,14 @@ export class MaterialLibrary {
     this.opacity = 1.0;
     this.renderMode = 'realistic'; // 'realistic' | 'sketch' | 'critic-mask'
 
-    const extPlaster = createPlasterTextures([237, 231, 221], 9, 101);
-    const intPlaster = createPlasterTextures([247, 245, 240], 5, 102);
-    const mamadPlaster = createPlasterTextures([228, 223, 215], 10, 103);
+    // Single uniform natural warm mineral plaster (טיח מינרלי טבעי) used across ALL walls inside & outside
+    const mineralPlaster = createPlasterTextures([226, 217, 203], 8.5, 101);
     const porcelain = createTileTextures({ baseHex: '#ded8ce', groutHex: '#ada497', tilesPerUnit: 2, variation: 7, seed: 201 });
     const bathTile = createTileTextures({ baseHex: '#d2d8d4', groutHex: '#9fa9a3', tilesPerUnit: 4, variation: 7, seed: 202 });
-    const patioStone = createTileTextures({ baseHex: '#d4c6b0', groutHex: '#9c907c', tilesPerUnit: 3, variation: 12, seed: 203 });
+    const naturalFlagstone = createNaturalFlagstoneTextures(240);
+    const steppingStoneBase = createSteppingStoneTextures([220, 210, 192], 275);
+    const steppingStoneWarm = createSteppingStoneTextures([211, 198, 178], 276);
+    const steppingStonePale = createSteppingStoneTextures([228, 220, 205], 277);
     const oakWood = createWoodTextures(303);
     const frameWood = createTimberTextures({
       baseRgb: [148, 102, 62], // Warm natural architectural oak / teak
@@ -362,57 +544,62 @@ export class MaterialLibrary {
 
     // Realistic PBR Materials
     this.realistic = {
+      // Uniform Natural Mineral Plaster (טיח מינרלי טבעי) across ALL exterior, interior, mamad, column, parapet & beam surfaces
       wall_exterior: new THREE.MeshStandardMaterial({
-        map: extPlaster.map,
-        bumpMap: extPlaster.bumpMap,
-        bumpScale: 0.012,
-        roughness: 0.86,
-        metalness: 0.02,
+        map: mineralPlaster.map,
+        bumpMap: mineralPlaster.bumpMap,
+        bumpScale: 0.013,
+        roughness: 0.9,
+        metalness: 0.01,
       }),
       wall_interior: new THREE.MeshStandardMaterial({
-        map: intPlaster.map,
-        bumpMap: intPlaster.bumpMap,
-        bumpScale: 0.007,
-        roughness: 0.88,
+        map: mineralPlaster.map,
+        bumpMap: mineralPlaster.bumpMap,
+        bumpScale: 0.011,
+        roughness: 0.9,
         metalness: 0.01,
       }),
       wall_mamad: new THREE.MeshStandardMaterial({
-        map: mamadPlaster.map,
-        bumpMap: mamadPlaster.bumpMap,
-        bumpScale: 0.014,
-        roughness: 0.84,
-        metalness: 0.03,
+        map: mineralPlaster.map,
+        bumpMap: mineralPlaster.bumpMap,
+        bumpScale: 0.013,
+        roughness: 0.9,
+        metalness: 0.01,
       }),
       wall_column: new THREE.MeshStandardMaterial({
-        map: mamadPlaster.map,
-        bumpMap: mamadPlaster.bumpMap,
-        bumpScale: 0.012,
-        roughness: 0.82,
-        metalness: 0.03,
+        map: mineralPlaster.map,
+        bumpMap: mineralPlaster.bumpMap,
+        bumpScale: 0.013,
+        roughness: 0.9,
+        metalness: 0.01,
       }),
       wall_low: new THREE.MeshStandardMaterial({
-        map: extPlaster.map,
-        bumpMap: extPlaster.bumpMap,
-        bumpScale: 0.012,
-        roughness: 0.84,
-        metalness: 0.02,
+        map: mineralPlaster.map,
+        bumpMap: mineralPlaster.bumpMap,
+        bumpScale: 0.013,
+        roughness: 0.9,
+        metalness: 0.01,
       }),
       wall_shaft: new THREE.MeshStandardMaterial({
-        map: intPlaster.map,
-        roughness: 0.88,
+        map: mineralPlaster.map,
+        bumpMap: mineralPlaster.bumpMap,
+        bumpScale: 0.011,
+        roughness: 0.9,
         metalness: 0.01,
       }),
       wall_parapet: new THREE.MeshStandardMaterial({
-        map: extPlaster.map,
-        bumpMap: extPlaster.bumpMap,
-        bumpScale: 0.012,
-        roughness: 0.85,
-        metalness: 0.02,
+        map: mineralPlaster.map,
+        bumpMap: mineralPlaster.bumpMap,
+        bumpScale: 0.013,
+        roughness: 0.9,
+        metalness: 0.01,
       }),
       parapet_cap: new THREE.MeshStandardMaterial({
-        color: 0xe6e1d8,
-        roughness: 0.52,
-        metalness: 0.04,
+        map: mineralPlaster.map,
+        bumpMap: mineralPlaster.bumpMap,
+        bumpScale: 0.01,
+        roughness: 0.86,
+        metalness: 0.01,
       }),
       railing_glass: new THREE.MeshPhysicalMaterial({
         color: 0xdcf1fa,
@@ -433,20 +620,19 @@ export class MaterialLibrary {
         metalness: 0.02,
       }),
       roof_membrane: new THREE.MeshStandardMaterial({
-        map: mamadPlaster.map,
-        bumpMap: mamadPlaster.bumpMap,
-        bumpScale: 0.018,
-        color: 0xdcdad3,
+        map: mineralPlaster.map,
+        bumpMap: mineralPlaster.bumpMap,
+        bumpScale: 0.014,
+        color: 0xf4f0e8,
         roughness: 0.92,
         metalness: 0.01,
       }),
       terrace_tile: new THREE.MeshStandardMaterial({
-        map: patioStone.map,
-        bumpMap: patioStone.bumpMap,
-        bumpScale: 0.01,
-        color: 0xe3dacb,
-        roughness: 0.68,
-        metalness: 0.02,
+        map: naturalFlagstone.map,
+        bumpMap: naturalFlagstone.bumpMap,
+        bumpScale: 0.02,
+        roughness: 0.88,
+        metalness: 0.01,
       }),
       frame_aluminum: new THREE.MeshStandardMaterial({
         map: frameWood.map,
@@ -456,9 +642,11 @@ export class MaterialLibrary {
         metalness: 0.03,
       }),
       sill_stone: new THREE.MeshStandardMaterial({
-        color: 0xded9cf,
-        roughness: 0.48,
-        metalness: 0.04,
+        map: steppingStonePale.map,
+        bumpMap: steppingStonePale.bumpMap,
+        bumpScale: 0.01,
+        roughness: 0.78,
+        metalness: 0.02,
       }),
       glass: new THREE.MeshPhysicalMaterial({
         color: 0xd9eef8,
@@ -519,17 +707,39 @@ export class MaterialLibrary {
         metalness: 0.05,
       }),
       floor_stone_patio: new THREE.MeshStandardMaterial({
-        map: patioStone.map,
-        bumpMap: patioStone.bumpMap,
-        bumpScale: 0.012,
-        roughness: 0.78,
-        metalness: 0.02,
+        map: naturalFlagstone.map,
+        bumpMap: naturalFlagstone.bumpMap,
+        bumpScale: 0.022,
+        roughness: 0.89,
+        metalness: 0.01,
+      }),
+      stepping_stone: new THREE.MeshStandardMaterial({
+        map: steppingStoneBase.map,
+        bumpMap: steppingStoneBase.bumpMap,
+        bumpScale: 0.022,
+        roughness: 0.9,
+        metalness: 0.01,
+      }),
+      stepping_stone_warm: new THREE.MeshStandardMaterial({
+        map: steppingStoneWarm.map,
+        bumpMap: steppingStoneWarm.bumpMap,
+        bumpScale: 0.022,
+        roughness: 0.9,
+        metalness: 0.01,
+      }),
+      stepping_stone_pale: new THREE.MeshStandardMaterial({
+        map: steppingStonePale.map,
+        bumpMap: steppingStonePale.bumpMap,
+        bumpScale: 0.022,
+        roughness: 0.9,
+        metalness: 0.01,
       }),
       floor_concrete: new THREE.MeshStandardMaterial({
-        map: mamadPlaster.map,
-        color: 0xd8d5ce,
-        roughness: 0.82,
-        metalness: 0.02,
+        map: mineralPlaster.map,
+        bumpMap: mineralPlaster.bumpMap,
+        bumpScale: 0.012,
+        roughness: 0.88,
+        metalness: 0.01,
       }),
       floor_grass: new THREE.MeshStandardMaterial({
         map: grass.map,
@@ -537,14 +747,18 @@ export class MaterialLibrary {
         metalness: 0.0,
       }),
       slab_foundation: new THREE.MeshStandardMaterial({
-        color: 0xd0cbc2,
-        roughness: 0.86,
-        metalness: 0.02,
+        map: mineralPlaster.map,
+        bumpMap: mineralPlaster.bumpMap,
+        bumpScale: 0.012,
+        roughness: 0.9,
+        metalness: 0.01,
       }),
       ceiling: new THREE.MeshStandardMaterial({
-        color: 0xf7f6f2,
-        roughness: 0.9,
-        metalness: 0.0,
+        map: mineralPlaster.map,
+        bumpMap: mineralPlaster.bumpMap,
+        bumpScale: 0.008,
+        roughness: 0.91,
+        metalness: 0.01,
       }),
       stair_riser: new THREE.MeshStandardMaterial({
         color: 0xe6e1d7,
@@ -677,6 +891,9 @@ export class MaterialLibrary {
       floor_wood: new THREE.MeshBasicMaterial({ color: 0xedeae3 }),
       floor_bath_tile: new THREE.MeshBasicMaterial({ color: 0xe8eeec }),
       floor_stone_patio: new THREE.MeshBasicMaterial({ color: 0xe7e5df }),
+      stepping_stone: new THREE.MeshBasicMaterial({ color: 0xe8e5dd }),
+      stepping_stone_warm: new THREE.MeshBasicMaterial({ color: 0xe4e0d8 }),
+      stepping_stone_pale: new THREE.MeshBasicMaterial({ color: 0xedeae3 }),
       floor_concrete: new THREE.MeshBasicMaterial({ color: 0xe4e6e8 }),
       floor_grass: new THREE.MeshBasicMaterial({ color: 0xe4ece0 }),
       slab_foundation: new THREE.MeshBasicMaterial({ color: 0xe2e5e8 }),
@@ -736,7 +953,11 @@ export class MaterialLibrary {
       case 'low_wall': return 'wall_low';
       case 'shaft': return 'wall_shaft';
       case 'parapet': return 'wall_parapet';
-      case 'sloped_parapet': return 'wall_exterior';
+      case 'sloped_parapet':
+      case 'arched_beam':
+      case 'arched_header':
+      case 'arch':
+        return 'wall_exterior';
       case 'railing': return 'railing';
       case 'interior':
       default:
