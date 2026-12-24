@@ -156,18 +156,30 @@ export class FurnitureBuilder {
       if (!item || !item.kind) continue;
       this._buildItem(item);
     }
+
+    // Also render non-paver outdoorFeatures[] (e.g. v6 NW BBQ/outdoor kitchen, NW storage shed/workshop)
+    const outdoorItems = Array.isArray(planData?.outdoorFeatures) ? planData.outdoorFeatures : [];
+    for (const feat of outdoorItems) {
+      if (!feat || !feat.kind) continue;
+      const k = String(feat.kind).toLowerCase();
+      if (k === 'stepping_stone' || k === 'paver' || k === 'patio_pad') continue;
+      this._buildItem(feat);
+    }
+
     this.applyRenderMode(this.renderMode);
     this.setVisible(this.visible);
   }
 
   _getItemFloor(item) {
     if (item.floor === 2 || item.floor === '2' || item.floor === 'floor2') return 2;
-    if (Number.isFinite(item.baseY) && item.baseY >= 2.5) return 2;
+    const rawY = Number.isFinite(item.baseY) ? item.baseY : item.yBase;
+    if (Number.isFinite(rawY) && rawY >= 2.5) return 2;
     return 1;
   }
 
   _getItemBaseY(item) {
     if (Number.isFinite(item.baseY)) return Number(item.baseY);
+    if (Number.isFinite(item.yBase)) return Number(item.yBase);
     const fl = this._getItemFloor(item);
     return this.floorElevations[fl] ?? 0;
   }
@@ -247,6 +259,19 @@ export class FurnitureBuilder {
       case 'bathtub':
       case 'tub':
         return this._buildBathtub(item, w, d, h);
+      case 'outdoor_bbq_kitchen':
+      case 'outdoor_kitchen':
+      case 'bbq_kitchen':
+      case 'bbq':
+        return this._buildOutdoorBbqKitchen(item, w, d, h);
+      case 'nw_storage_shed':
+      case 'storage_shed':
+      case 'workshop_shed':
+      case 'shed':
+        return this._buildNwStorageShed(item, w, d, h);
+      case 'stepping_stone':
+      case 'paver':
+        return this._buildSteppingStone(item, w, d, h);
       default: {
         // Clean generic fallback box so unknown future kinds still render accurately
         const g = this._createLocalGroup(item);
@@ -793,6 +818,186 @@ export class FurnitureBuilder {
     this._addPart(g, new THREE.BoxGeometry(rim, tubH - 0.14, d - rim * 2), -w * 0.5 + rim * 0.5, 0.14 + (tubH - 0.14) * 0.5, 0, 'furn_ceramic');
     this._addPart(g, new THREE.BoxGeometry(rim, tubH - 0.14, d - rim * 2), w * 0.5 - rim * 0.5, 0.14 + (tubH - 0.14) * 0.5, 0, 'furn_ceramic');
     this._addPart(g, new THREE.CylinderGeometry(0.014, 0.016, 0.16, 8), -w * 0.36, tubH + 0.08, 0, 'furn_stainless', { addEdges: false });
+  }
+
+  /**
+   * Modern Mediterranean Outdoor BBQ & Prep Kitchen Counter (e.g. v6 NW outdoor zone):
+   * limestone/concrete base, recessed cedar cabinet doors, thick stone countertop,
+   * built-in stainless BBQ grill with hood/grates/knobs, and prep sink with faucet.
+   */
+  _buildOutdoorBbqKitchen(item, w, d, h) {
+    const g = this._createLocalGroup(item);
+    const counterH = Math.min(1.0, Math.max(0.82, Number(item.height) || 0.90));
+    const topT = 0.055;
+    const baseH = counterH - topT;
+    const kickH = 0.07;
+
+    // Support L-shaped polygon outdoor kitchen OR standard rectangular counter
+    const isLongZ = d > w * 1.15;
+    const span = isLongZ ? d : w;
+    const depth = isLongZ ? w : d;
+    const innerG = new THREE.Group();
+    if (isLongZ) {
+      innerG.rotation.y = Math.PI / 2;
+    }
+    g.add(innerG);
+
+    // Recessed concrete toe-kick + masonry body
+    this._addPart(innerG, new THREE.BoxGeometry(span - 0.06, kickH, depth - 0.08), 0, kickH * 0.5, 0, 'slab_foundation');
+    this._addPart(innerG, new THREE.BoxGeometry(span - 0.04, baseH - kickH, depth - 0.04), 0, kickH + (baseH - kickH) * 0.5, 0, 'wall_exterior');
+
+    // Thick travertine / concrete countertop with subtle overhang
+    this._addPart(innerG, new THREE.BoxGeometry(span, topT, depth + 0.03), 0, baseH + topT * 0.5, 0.01, 'furn_stone_counter');
+
+    // Low rear splashback curb along -Z back edge
+    this._addPart(innerG, new THREE.BoxGeometry(span, 0.12, 0.045), 0, counterH + 0.06, -depth * 0.5 + 0.025, 'furn_stone_counter');
+
+    // Cedar cabinet doors + dark pulls along the front (+Z) face
+    const doorCount = Math.max(2, Math.min(5, Math.round(span / 0.62)));
+    const doorW = (span - 0.16) / doorCount - 0.02;
+    const doorH = baseH - kickH - 0.14;
+    for (let i = 0; i < doorCount; i++) {
+      const dx = -span * 0.5 + 0.08 + (i + 0.5) * ((span - 0.16) / doorCount);
+      this._addPart(innerG, new THREE.BoxGeometry(doorW, doorH, 0.024), dx, kickH + 0.05 + doorH * 0.5, depth * 0.5 - 0.01, 'pergola_wood');
+      this._addPart(innerG, new THREE.BoxGeometry(0.014, 0.12, 0.02), dx + doorW * 0.34, kickH + 0.05 + doorH * 0.72, depth * 0.5 + 0.012, 'furn_metal_dark', { addEdges: false });
+    }
+
+    // Built-in Stainless Steel BBQ Grill on left/center-left section
+    const grillW = Math.min(0.92, Math.max(0.55, span * 0.34));
+    const grillD = Math.min(0.58, depth * 0.72);
+    const grillX = span >= 1.6 ? -span * 0.22 : 0;
+
+    // Grill firebox & dark cooking grates
+    this._addPart(innerG, new THREE.BoxGeometry(grillW, 0.07, grillD), grillX, counterH + 0.035, 0.02, 'furn_metal_dark');
+    const grateCount = Math.max(4, Math.round(grillW / 0.08));
+    for (let i = 0; i < grateCount; i++) {
+      const gx = grillX - grillW * 0.44 + (i / (grateCount - 1)) * (grillW * 0.88);
+      this._addPart(innerG, new THREE.BoxGeometry(0.012, 0.012, grillD * 0.84), gx, counterH + 0.075, 0.02, 'furn_stainless', { addEdges: false });
+    }
+    // Sloped stainless grill hood/lid + pull handle + control knobs
+    this._addPart(innerG, new THREE.BoxGeometry(grillW, 0.24, grillD * 0.62), grillX, counterH + 0.19, -grillD * 0.16, 'furn_stainless');
+    this._addPart(innerG, new THREE.BoxGeometry(grillW * 0.98, 0.18, grillD * 0.44), grillX, counterH + 0.15, grillD * 0.16, 'furn_stainless', { rotX: 0.42 });
+    this._addPart(innerG, new THREE.BoxGeometry(grillW * 0.72, 0.018, 0.032), grillX, counterH + 0.16, grillD * 0.42, 'furn_metal_dark', { addEdges: false });
+    for (let k = 0; k < 4; k++) {
+      const kx = grillX - grillW * 0.32 + (k / 3) * (grillW * 0.64);
+      const knob = new THREE.CylinderGeometry(0.018, 0.018, 0.022, 10);
+      knob.rotateX(Math.PI / 2);
+      this._addPart(innerG, knob, kx, baseH - 0.06, depth * 0.5 + 0.006, 'furn_stainless', { addEdges: false });
+    }
+
+    // Built-in Prep Sink + Goose-neck Faucet on right side (when counter is wide enough)
+    if (span >= 1.5) {
+      const sinkW = Math.min(0.52, span * 0.22);
+      const sinkD = Math.min(0.42, depth * 0.56);
+      const sinkX = span * 0.28;
+      this._addPart(innerG, new THREE.BoxGeometry(sinkW, 0.016, sinkD), sinkX, counterH + 0.008, 0.02, 'furn_stainless');
+      this._addPart(innerG, new THREE.BoxGeometry(sinkW - 0.05, 0.012, sinkD - 0.05), sinkX, counterH + 0.012, 0.02, 'furn_metal_dark', { addEdges: false });
+      // Goose-neck faucet
+      this._addPart(innerG, new THREE.CylinderGeometry(0.013, 0.016, 0.26, 8), sinkX, counterH + 0.13, -sinkD * 0.46, 'furn_stainless', { addEdges: false });
+      this._addPart(innerG, new THREE.BoxGeometry(0.022, 0.022, 0.15), sinkX, counterH + 0.26, -sinkD * 0.46 + 0.07, 'furn_stainless', { addEdges: false });
+    }
+  }
+
+  /**
+   * Compact Architectural Cedar-Clad Storage Shed / Woodworking Workshop inside v6 NW Zone.
+   */
+  _buildNwStorageShed(item, w, d, h) {
+    const g = this._createLocalGroup(item);
+    const shedH = Math.max(1.85, Number(item.height) || 2.15);
+    const plinthH = 0.06;
+    const wallBaseY = plinthH;
+    const frontH = shedH - plinthH;
+    const slopeDrop = Math.min(0.24, Math.max(0.10, d * 0.07));
+    const backH = Math.max(1.55, frontH - slopeDrop);
+
+    // Concrete foundation plinth
+    this._addPart(g, new THREE.BoxGeometry(w + 0.06, plinthH, d + 0.06), 0, plinthH * 0.5, 0, 'slab_foundation');
+
+    // Sloped-top cedar timber body (extruded along X so front +Z is tall, back -Z slopes down)
+    const wallShape = new THREE.Shape();
+    wallShape.moveTo(-d * 0.5, 0);
+    wallShape.lineTo(d * 0.5, 0);
+    wallShape.lineTo(d * 0.5, frontH);
+    wallShape.lineTo(-d * 0.5, backH);
+    wallShape.closePath();
+    const wallGeo = new THREE.ExtrudeGeometry(wallShape, { depth: w, bevelEnabled: false, curveSegments: 1 });
+    wallGeo.translate(0, 0, -w * 0.5);
+    wallGeo.rotateY(-Math.PI / 2);
+    wallGeo.computeVertexNormals();
+    this._addPart(g, wallGeo, 0, wallBaseY, 0, 'pergola_wood');
+
+    // Dark vertical architectural corner trim posts
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const ch = sz > 0 ? frontH : backH;
+        this._addPart(
+          g,
+          new THREE.BoxGeometry(0.055, ch, 0.055),
+          sx * (w * 0.5 - 0.015),
+          wallBaseY + ch * 0.5,
+          sz * (d * 0.5 - 0.015),
+          'railing'
+        );
+      }
+    }
+
+    // Sloped standing-seam anthracite roof with front brow & perimeter overhang
+    const overhangSide = 0.12;
+    const overhangFront = 0.16;
+    const overhangBack = 0.10;
+    const roofW = w + overhangSide * 2;
+    const roofRun = d + overhangFront + overhangBack;
+    const roofSlopeAngle = Math.atan2(frontH - backH, d);
+    const roofLen = roofRun / Math.cos(roofSlopeAngle);
+    const roofMidZ = (overhangFront - overhangBack) * 0.5;
+    const roofMidY = wallBaseY + (frontH + backH) * 0.5 + 0.045;
+    this._addPart(
+      g,
+      new THREE.BoxGeometry(roofW, 0.07, roofLen),
+      0,
+      roofMidY,
+      roofMidZ,
+      'railing',
+      { rotX: -roofSlopeAngle }
+    );
+
+    // Proportional front glazed double doors on +Z face
+    const doorTotalW = Math.min(1.52, Math.max(0.88, w * 0.48));
+    const doorH = Math.min(frontH - 0.14, 1.92);
+    const frontZ = d * 0.5 + 0.012;
+    // Outer frame
+    this._addPart(g, new THREE.BoxGeometry(doorTotalW + 0.08, doorH + 0.04, 0.045), 0, wallBaseY + (doorH + 0.04) * 0.5, frontZ, 'door_entrance');
+    // Left & right door leaves + upper glass panes + dark pull handles
+    const leafW = doorTotalW * 0.5 - 0.015;
+    for (const side of [-1, 1]) {
+      const lx = side * (leafW * 0.5 + 0.008);
+      this._addPart(g, new THREE.BoxGeometry(leafW, doorH - 0.02, 0.03), lx, wallBaseY + doorH * 0.5, frontZ + 0.015, 'furn_wood_walnut');
+      this._addPart(g, new THREE.BoxGeometry(leafW * 0.68, doorH * 0.36, 0.014), lx, wallBaseY + doorH * 0.72, frontZ + 0.028, 'glass', { castShadow: false, addEdges: false });
+      this._addPart(g, new THREE.BoxGeometry(0.018, 0.24, 0.032), side * 0.045, wallBaseY + 0.98, frontZ + 0.04, 'furn_metal_dark', { addEdges: false });
+    }
+
+    // Side horizontal workshop window on +X face
+    const winW = Math.min(1.1, Math.max(0.6, d * 0.52));
+    const winH = 0.52;
+    const winY = wallBaseY + Math.min(backH - 0.45, 1.28);
+    this._addPart(g, new THREE.BoxGeometry(0.045, winH + 0.06, winW + 0.06), w * 0.5 + 0.01, winY, 0, 'door_entrance');
+    this._addPart(g, new THREE.BoxGeometry(0.018, winH, winW), w * 0.5 + 0.025, winY, 0, 'glass', { castShadow: false, addEdges: false });
+  }
+
+  _buildSteppingStone(item, w, d, h) {
+    const g = this._createLocalGroup(item);
+    const thick = Math.max(0.025, Math.min(0.06, Number(item.height) || 0.036));
+    if (Array.isArray(item.polygon) && item.polygon.length >= 3) {
+      const geo = extrudeXZPolygon(item.polygon, thick);
+      if (geo) {
+        const mesh = this._addPart(g, geo, -g.position.x, 0, -g.position.z, 'floor_stone_patio', { castShadow: false });
+        if (mesh) g.rotation.y = 0;
+      }
+      return;
+    }
+    const geo = new THREE.CylinderGeometry(1, 1.03, thick, 20);
+    geo.scale(w * 0.5, 1, d * 0.5);
+    this._addPart(g, geo, 0, thick * 0.5, 0, 'floor_stone_patio', { castShadow: false });
   }
 
   setVisible(visible) {

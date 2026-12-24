@@ -60,7 +60,7 @@ Edit `public/plans/<snapshot-id>/house-plan.json` (or preview edits live via **L
   - `plan=<snapshot-id>` — active registered snapshot.
   - `cam=px,py,pz,tx,ty,tz` — exact camera position & look-at target (to 3 decimals).
   - `nav=orbit|fp-walk|fp-fly` (legacy `walk` supported), `view=perspective|ortho-bev`, `style=realistic|sketch`, `op=0..100`, `underlay=cad|colored|none`, `ceil=1|0`, `doors=1|0`, `furn=1|0`, `floor=all|1|2|split`, `world=real-world|google-3d-tiles|lawn`, `parcel=1|0`, `fence=1|0`, `neighbors=1|0`, `shed=1|0`, `shedCfg=x,z,w,d,h,rot`, `light=1|0`, `shadows=1|0`, `int=1|0`, `date=YYYY-MM-DD`, `time=HH:MM`.
-  - Plan aliases: `?plan=v4` → `v1-base-floor1` (1 Floor), `?plan=v5` → `v5-option5` (2 Floors).
+  - Plan aliases: `?plan=v6` → `v6-option6` (default, 2 Floors), `?plan=v5` → `v5-option5` (2 Floors), `?plan=v4` → `v1-base-floor1` (1 Floor).
   - `critic=1` — hides the HUD overlay for clean automated captures.
 - **New Tab ↗ / Copy Link**: Captures the complete current view, rendering mode, toggles, world mode, and solar date/time into a shareable URL (or opens it directly in a new tab).
 - **Bookmark / Export ↓**: Save labeled plan + camera bookmarks in your browser or export the active `house-plan.json`.
@@ -88,11 +88,11 @@ Edit `public/plans/<snapshot-id>/house-plan.json` (or preview edits live via **L
     - **Speed Control**: Mouse wheel smoothly adjusts speed (`1.0–35.0 m/s`), `Shift` boosts 2.5×, `Alt` slows for precision.
   - **Interactive BEV Minimap**: Live viewpoint dot + directional FOV cone, true-North rotated compass rose, and live sun direction marker; click anywhere on the minimap to move/focus the camera.
 - **3D Distance Measure Tool (`M`)**: Click `Measure` (or press `M`), click Point 1 and Point 2 anywhere on walls, floors, ceilings, or furniture to measure exact 3D distances in meters & cm (hold `Shift` to lock to X/Y/Z axis; Orbit/Pan drag stays active; `Backspace`/`Delete` removes last; `Esc` exits).
-- **Multi-Floor Viewing (v5 — 2 Floors)**:
+- **Multi-Floor Viewing (v6 & v5 — 2 Floors)**:
   - **Top-Center & Side-Panel Floor Toggle (`Floor 1` | `Floor 2` | `Both` | `Split`)**: Prominent top-center pill (auto-shown on multi-floor plans, auto-hidden on 1-floor v4) synced 1:1 with the side-panel **Floor Focus** control: **Floor 1** (`1`, Ground Floor only), **Floor 2** (`2`, isolated Second Floor with Floor 1 cleanly hidden), **Both** (`3`, full 2-story stack), and animated exploded **Split** (`4`, `+3.8m` separation with vertical guide lines).
   - **Per-Floor CAD Underlay**: When **CAD** underlay is enabled, **Floor 1** shows `plan-cad-f1.png` (`y = 0.004m`), **Floor 2** shows full white-paper `plan-cad-f2.png` (`y = +3.504m`), and **Both** & **Split** display **BOTH** floors' CAD plans simultaneously using a crisp transparent-paper Floor 2 overlay (near-white paper keyed smoothly to alpha = 0 so dark walls, red envelope, blue `297` parcel lines, and CM dimensions appear razor-sharp on Floor 2 without blocking Floor 1 underneath).
-  - **Walkable Stairs & Floor-Aware BEV Minimap**: Walk right up the 20-step interior or exterior staircases onto Floor 2 in First Person Walk mode; toggle `F1 | F2` right inside the BEV Minimap (auto-syncs by camera altitude).
-  - **Void Cutouts & Slatted Pergolas**: Real Floor 2 stairwell & central patio slab cutouts plus slatted wooden West Garden & North Laundry pergolas.
+  - **Walkable Stairs & Floor-Aware BEV Minimap**: Walk right up the 20-step interior (U-shaped on v6 / straight on v5) or exterior East staircases onto Floor 2 in First Person Walk mode; toggle `F1 | F2` right inside the BEV Minimap (auto-syncs by camera altitude).
+  - **Architectural Details (`v6`)**: Raked/sloped stucco exterior stair parapet (`sloped_parapet`), vertical-bar anthracite metal balcony & landing balustrades (`railing`), Floor 2 stairwell & central patio void cutouts, slatted wooden West Garden & North Laundry pergolas, and NW outdoor BBQ/kitchen + cedar workshop/storage shed + oval stepping stones.
 - **Hotkeys**: `1` Floor 1 · `2` Floor 2 · `3` Both · `4` Split (on 2-floor plans) · `Tab` Walk/Fly · `M` Measure · `R` Reset View · `F` Toggle 3D Furniture · `X` Toggle X-Ray · `C` Toggle Ceiling/Roof · `H` Toggle Control Panel.
 
 ## GitHub Pages Deployment

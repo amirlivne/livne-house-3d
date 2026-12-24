@@ -736,7 +736,8 @@ export class MaterialLibrary {
       case 'low_wall': return 'wall_low';
       case 'shaft': return 'wall_shaft';
       case 'parapet': return 'wall_parapet';
-      case 'railing': return 'frame_aluminum';
+      case 'sloped_parapet': return 'wall_exterior';
+      case 'railing': return 'railing';
       case 'interior':
       default:
         return 'wall_interior';

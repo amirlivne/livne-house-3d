@@ -270,8 +270,16 @@ export class HouseBuilder {
         elevation: Number(f.elevation ?? (idx === 0 ? 0 : 3.5)),
         ceilingHeight: Number(f.ceilingHeight ?? planData?.meta?.ceilingHeight ?? 3.0),
         slabThickness: Number(f.slabThickness ?? planData?.meta?.slabThickness ?? 0.3),
-        cadUrl: f.cadUrl ?? (idx === 0 ? planData?.meta?.planImage?.cadUrl : null),
-        coloredUrl: f.coloredUrl ?? (idx === 0 ? planData?.meta?.planImage?.coloredUrl : null),
+        cadUrl:
+          f.cadUrl ??
+          f.planCadUrl ??
+          (idx === 0
+            ? planData?.meta?.planImage?.cadUrl ?? null
+            : planData?.meta?.planImage?.cadF2Url ?? null),
+        coloredUrl:
+          f.coloredUrl ??
+          f.planColoredUrl ??
+          (idx === 0 ? planData?.meta?.planImage?.coloredUrl ?? null : null),
       }));
       parsed.sort((a, b) => a.level - b.level);
       return parsed;
@@ -294,7 +302,8 @@ export class HouseBuilder {
 
   _itemFloor(obj) {
     if (obj?.floor === 2 || obj?.floor === '2' || obj?.floor === 'floor2') return 2;
-    if (Number.isFinite(obj?.baseY) && obj.baseY >= 2.5 && this.floorCount >= 2) return 2;
+    const rawY = Number.isFinite(obj?.baseY) ? obj.baseY : obj?.yBase;
+    if (Number.isFinite(rawY) && rawY >= 2.5 && this.floorCount >= 2) return 2;
     return 1;
   }
 
@@ -666,6 +675,90 @@ export class HouseBuilder {
       });
       this.floorGroups[fl].slabs.add(mesh);
     }
+
+    // Optional top-level slabs[] (e.g. NW paved patio pad / stepping-stone pads in v6+)
+    const extraSlabs = Array.isArray(planData?.slabs) ? planData.slabs : [];
+    for (const slab of extraSlabs) {
+      if (!Array.isArray(slab?.polygon) || slab.polygon.length < 3) continue;
+      const fl = this._itemFloor(slab);
+      const thick = Math.max(0.02, Number(slab.thickness ?? 0.05));
+      const rawElev = Number.isFinite(slab.elevation)
+        ? Number(slab.elevation)
+        : Number.isFinite(slab.topY)
+          ? Number(slab.topY)
+          : Number.isFinite(slab.baseY)
+            ? Number(slab.baseY) + thick
+            : Number.isFinite(slab.yBase)
+              ? Number(slab.yBase) + thick
+              : (this.floorElevations[fl] ?? 0) + 0.005;
+      const geo = createExtrudedPolygonGeometry(slab.polygon, thick, slab.holes || null);
+      if (!geo) continue;
+      const matKey = this.materialLib.getFloorMaterialKey(slab.floorMaterial || slab.material || 'stone_patio');
+      const mesh = new THREE.Mesh(geo, this.materialLib.getMaterial(matKey));
+      mesh.position.y = rawElev - thick;
+      this._registerMesh(mesh, {
+        materialKey: matKey,
+        castShadow: false,
+        receiveShadow: true,
+        addSketchEdges: true,
+        hideInCritic: true,
+        floor: fl,
+      });
+      this.floorGroups[fl].slabs.add(mesh);
+    }
+
+    // Ground-level outdoor stepping stones & patio pads inside outdoorFeatures[] (always grounded on yard)
+    const outdoorFeatures = Array.isArray(planData?.outdoorFeatures) ? planData.outdoorFeatures : [];
+    for (const feat of outdoorFeatures) {
+      if (!feat || !feat.kind) continue;
+      const kind = String(feat.kind).toLowerCase();
+      if (kind !== 'stepping_stone' && kind !== 'paver' && kind !== 'patio_pad') continue;
+      const fl = this._itemFloor(feat);
+      const matKey = this.materialLib.getFloorMaterialKey(feat.material || 'stone_patio');
+      const thick = Math.max(0.025, Number(feat.height ?? feat.thickness ?? 0.04));
+      // Default top at y = -0.003m: cleanly above Lawn (-0.035m) & Real World (-0.045m),
+      // while staying cleanly below Floor 1 CAD underlay (+0.004m) so zero z-fighting when CAD is ON.
+      const baseY = Number.isFinite(feat.baseY)
+        ? Number(feat.baseY)
+        : Number.isFinite(feat.yBase)
+          ? Number(feat.yBase)
+          : -0.003 - thick;
+
+      if (Array.isArray(feat.polygon) && feat.polygon.length >= 3) {
+        const geo = createExtrudedPolygonGeometry(feat.polygon, thick);
+        if (!geo) continue;
+        const mesh = new THREE.Mesh(geo, this.materialLib.getMaterial(matKey));
+        mesh.position.y = baseY;
+        this._registerMesh(mesh, {
+          materialKey: matKey,
+          castShadow: false,
+          receiveShadow: true,
+          addSketchEdges: true,
+          hideInCritic: true,
+          floor: fl,
+        });
+        this.floorGroups[fl].slabs.add(mesh);
+      } else if (Array.isArray(feat.center) && feat.center.length >= 2) {
+        const rx = Math.max(0.12, Number(feat.width ?? 0.6) * 0.5);
+        const rz = Math.max(0.12, Number(feat.depth ?? 0.4) * 0.5);
+        const geo = new THREE.CylinderGeometry(1, 1.03, thick, 20);
+        geo.scale(rx, 1, rz);
+        const mesh = new THREE.Mesh(geo, this.materialLib.getMaterial(matKey));
+        mesh.position.set(Number(feat.center[0]), baseY + thick * 0.5, Number(feat.center[1]));
+        if (Number.isFinite(feat.rotationDeg)) {
+          mesh.rotation.y = -(Number(feat.rotationDeg) * Math.PI) / 180;
+        }
+        this._registerMesh(mesh, {
+          materialKey: matKey,
+          castShadow: false,
+          receiveShadow: true,
+          addSketchEdges: true,
+          hideInCritic: true,
+          floor: fl,
+        });
+        this.floorGroups[fl].slabs.add(mesh);
+      }
+    }
   }
 
   _buildWallsAndOpenings(planData) {
@@ -674,7 +767,11 @@ export class HouseBuilder {
       const fl = this._itemFloor(wall);
       const defaultElev = this.floorElevations[fl] ?? 0;
       const defaultH = this.floorHeights[fl] ?? 3.0;
-      const baseY = Number.isFinite(wall.baseY) ? Number(wall.baseY) : defaultElev;
+      const baseY = Number.isFinite(wall.baseY)
+        ? Number(wall.baseY)
+        : Number.isFinite(wall.yBase)
+          ? Number(wall.yBase)
+          : defaultElev;
       const wallH = Number.isFinite(wall.height) ? Number(wall.height) : defaultH;
       const matKey = this.materialLib.getWallMaterialKey(wall.type);
       const bucket = this.floorGroups[fl] || this.floorGroups[1];
@@ -713,7 +810,13 @@ export class HouseBuilder {
 
       const angleY = Math.atan2(-dz, dx);
 
-      // Special Architectural Type: Glass & Timber/Metal Balustrade Railing
+      // Special Architectural Type: Sloped / Raked Exterior Stair Parapet (מעקה)
+      if (wall.type === 'sloped_parapet') {
+        this._buildSlopedParapet(bucket.walls, wall, x1, z1, baseY, length, thickness, angleY, matKey, fl);
+        continue;
+      }
+
+      // Special Architectural Type: Vertical-Bar Anthracite Metal (or Glass) Balustrade Railing
       if (wall.type === 'railing') {
         this._buildBalustradeRailing(bucket.walls, wall, x1, z1, baseY, length, wallH, thickness, angleY, fl);
         continue;
@@ -849,6 +952,74 @@ export class HouseBuilder {
     }
   }
 
+  /**
+   * Builds a solid raked/trapezoidal stucco parapet wall sloping linearly from
+   * `baseY + startHeight` at `start` to `baseY + endHeight` at `end`, topped with
+   * a crisp sloped stone coping cap (e.g. exterior East staircase parapet in v6).
+   */
+  _buildSlopedParapet(parentGroup, wall, x1, z1, baseY, length, thickness, angleY, matKey, floor) {
+    const startH = Math.max(0.05, Number(wall.startHeight ?? wall.height ?? 1.05));
+    const endH = Math.max(0.05, Number(wall.endHeight ?? wall.height ?? startH));
+
+    const g = new THREE.Group();
+    g.position.set(x1, baseY, z1);
+    g.rotation.y = angleY;
+    g.userData.wallId = wall.id;
+    parentGroup.add(g);
+
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0);
+    shape.lineTo(length, 0);
+    shape.lineTo(length, endH);
+    shape.lineTo(0, startH);
+    shape.closePath();
+
+    const bodyGeo = new THREE.ExtrudeGeometry(shape, {
+      depth: thickness,
+      bevelEnabled: false,
+      curveSegments: 1,
+    });
+    bodyGeo.translate(0, 0, -thickness * 0.5);
+    bodyGeo.computeVertexNormals();
+
+    const bodyMesh = new THREE.Mesh(bodyGeo, this.materialLib.getMaterial(matKey));
+    bodyMesh.userData.wallId = wall.id;
+    this._registerMesh(bodyMesh, {
+      materialKey: matKey,
+      criticRole: 'wall',
+      castShadow: true,
+      receiveShadow: true,
+      addSketchEdges: true,
+      hideInCritic: Boolean(wall.hideInCritic),
+      floor,
+    });
+    g.add(bodyMesh);
+
+    // Crisp sloped stone coping cap flush along the raked top edge (hidden in critic-mask)
+    const dh = endH - startH;
+    const slopeLen = Math.hypot(length, dh);
+    const slopeAngle = Math.atan2(dh, length);
+    const capH = 0.042;
+    const capGeo = new THREE.BoxGeometry(slopeLen + 0.03, capH, thickness + 0.038);
+    const capMesh = new THREE.Mesh(capGeo, this.materialLib.getMaterial('parapet_cap'));
+    capMesh.rotation.z = slopeAngle;
+    capMesh.position.set(
+      length * 0.5 - Math.sin(slopeAngle) * (capH * 0.5),
+      (startH + endH) * 0.5 + Math.cos(slopeAngle) * (capH * 0.5),
+      0
+    );
+    this._registerMesh(capMesh, {
+      materialKey: 'parapet_cap',
+      criticRole: 'wall',
+      castShadow: true,
+      receiveShadow: true,
+      addSketchEdges: true,
+      hideInCritic: true,
+      floor,
+    });
+    g.add(capMesh);
+  }
+
   _buildBalustradeRailing(parentGroup, wall, x1, z1, baseY, length, height, thickness, angleY, floor) {
     const g = new THREE.Group();
     g.position.set(x1, baseY, z1);
@@ -857,79 +1028,160 @@ export class HouseBuilder {
     parentGroup.add(g);
 
     const railH = Math.max(0.85, height || 1.05);
-    const baseShoeH = 0.06;
-    const topBarH = 0.05;
-    const glassH = Math.max(0.2, railH - baseShoeH - topBarH);
+    const hideAllInCritic = wall.hideInCritic === true;
 
-    // Subtle dark aluminum base shoe
-    const shoeMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(length, baseShoeH, Math.min(0.08, Math.max(0.05, thickness))),
-      this.materialLib.getMaterial('railing')
-    );
-    shoeMesh.position.set(length * 0.5, baseShoeH * 0.5, 0);
-    this._registerMesh(shoeMesh, {
-      materialKey: 'railing',
-      criticRole: 'opening',
-      castShadow: true,
-      receiveShadow: true,
-      addSketchEdges: true,
-      floor,
-    });
-    g.add(shoeMesh);
+    // Optional glass balustrade style if explicitly requested
+    if (wall.style === 'glass') {
+      const baseShoeH = 0.06;
+      const topBarH = 0.05;
+      const glassH = Math.max(0.2, railH - baseShoeH - topBarH);
 
-    // Clear laminated safety glass balustrade panel
-    const glassMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(Math.max(0.05, length - 0.04), glassH, 0.018),
-      this.materialLib.getMaterial('railing_glass')
-    );
-    glassMesh.position.set(length * 0.5, baseShoeH + glassH * 0.5, 0);
-    this._registerMesh(glassMesh, {
-      materialKey: 'railing_glass',
-      criticRole: 'opening',
-      castShadow: false,
-      receiveShadow: false,
-      addSketchEdges: false,
-      hideInCritic: true,
-      floor,
-    });
-    g.add(glassMesh);
-
-    // Warm oak / timber top handrail cap
-    const topMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(length + 0.02, topBarH, 0.065),
-      this.materialLib.getMaterial('frame_aluminum')
-    );
-    topMesh.position.set(length * 0.5, railH - topBarH * 0.5, 0);
-    this._registerMesh(topMesh, {
-      materialKey: 'frame_aluminum',
-      criticRole: 'opening',
-      castShadow: true,
-      receiveShadow: true,
-      addSketchEdges: true,
-      hideInCritic: true,
-      floor,
-    });
-    g.add(topMesh);
-
-    // Slim vertical dark-metal stanchion posts at ends and every ~1.4m
-    const spans = Math.max(1, Math.round(length / 1.4));
-    for (let i = 0; i <= spans; i++) {
-      const px = (length * i) / spans;
-      const post = new THREE.Mesh(
-        new THREE.BoxGeometry(0.032, railH - topBarH, 0.04),
+      const shoeMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(length, baseShoeH, Math.min(0.08, Math.max(0.05, thickness))),
         this.materialLib.getMaterial('railing')
       );
-      post.position.set(px, (railH - topBarH) * 0.5, 0);
-      this._registerMesh(post, {
+      shoeMesh.position.set(length * 0.5, baseShoeH * 0.5, 0);
+      this._registerMesh(shoeMesh, {
         materialKey: 'railing',
         criticRole: 'opening',
         castShadow: true,
+        receiveShadow: true,
+        addSketchEdges: true,
+        hideInCritic: hideAllInCritic,
+        floor,
+      });
+      g.add(shoeMesh);
+
+      const glassMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(Math.max(0.05, length - 0.04), glassH, 0.018),
+        this.materialLib.getMaterial('railing_glass')
+      );
+      glassMesh.position.set(length * 0.5, baseShoeH + glassH * 0.5, 0);
+      this._registerMesh(glassMesh, {
+        materialKey: 'railing_glass',
+        criticRole: 'opening',
+        castShadow: false,
         receiveShadow: false,
         addSketchEdges: false,
         hideInCritic: true,
         floor,
       });
+      g.add(glassMesh);
+
+      const topMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(length + 0.02, topBarH, 0.065),
+        this.materialLib.getMaterial('frame_aluminum')
+      );
+      topMesh.position.set(length * 0.5, railH - topBarH * 0.5, 0);
+      this._registerMesh(topMesh, {
+        materialKey: 'frame_aluminum',
+        criticRole: 'opening',
+        castShadow: true,
+        receiveShadow: true,
+        addSketchEdges: true,
+        hideInCritic: true,
+        floor,
+      });
+      g.add(topMesh);
+      return;
+    }
+
+    // Default sleek architectural vertical-bar anthracite metal balustrade
+    const railDepth = Math.min(0.06, Math.max(0.04, thickness * 0.65));
+    const topRailH = 0.045;
+    const botRailH = 0.032;
+    const botClearY = 0.055;
+    const postSize = 0.042;
+    const balusterSize = 0.018;
+    const balusterH = Math.max(0.2, railH - topRailH - (botClearY + botRailH));
+    const balusterCenterY = botClearY + botRailH + balusterH * 0.5;
+
+    // Bottom horizontal rail
+    const botRail = new THREE.Mesh(
+      new THREE.BoxGeometry(length, botRailH, railDepth),
+      this.materialLib.getMaterial('railing')
+    );
+    botRail.position.set(length * 0.5, botClearY + botRailH * 0.5, 0);
+    this._registerMesh(botRail, {
+      materialKey: 'railing',
+      criticRole: 'opening',
+      castShadow: true,
+      receiveShadow: true,
+      addSketchEdges: true,
+      hideInCritic: hideAllInCritic,
+      floor,
+    });
+    g.add(botRail);
+
+    // Top horizontal handrail
+    const topRail = new THREE.Mesh(
+      new THREE.BoxGeometry(length + 0.02, topRailH, railDepth + 0.012),
+      this.materialLib.getMaterial('railing')
+    );
+    topRail.position.set(length * 0.5, railH - topRailH * 0.5, 0);
+    this._registerMesh(topRail, {
+      materialKey: 'railing',
+      criticRole: 'opening',
+      castShadow: true,
+      receiveShadow: true,
+      addSketchEdges: true,
+      hideInCritic: true,
+      floor,
+    });
+    g.add(topRail);
+
+    // Slim structural end & intermediate posts (~1.6m max span)
+    const postSpans = Math.max(1, Math.ceil(length / 1.65));
+    const postXs = [];
+    for (let i = 0; i <= postSpans; i++) {
+      const px = i === 0 ? Math.min(length * 0.5, postSize * 0.5)
+        : i === postSpans ? Math.max(length * 0.5, length - postSize * 0.5)
+        : (length * i) / postSpans;
+      postXs.push(px);
+      const post = new THREE.Mesh(
+        new THREE.BoxGeometry(postSize, railH - topRailH, postSize),
+        this.materialLib.getMaterial('railing')
+      );
+      post.position.set(px, (railH - topRailH) * 0.5, 0);
+      this._registerMesh(post, {
+        materialKey: 'railing',
+        criticRole: 'opening',
+        castShadow: true,
+        receiveShadow: true,
+        addSketchEdges: true,
+        hideInCritic: true,
+        floor,
+      });
       g.add(post);
+    }
+
+    // Evenly spaced vertical square balusters (~0.11m pitch)
+    const spacing = 0.11;
+    const innerStart = postSize + 0.04;
+    const innerEnd = length - postSize - 0.04;
+    if (innerEnd > innerStart) {
+      const count = Math.max(1, Math.round((innerEnd - innerStart) / spacing));
+      const step = (innerEnd - innerStart) / count;
+      for (let i = 0; i <= count; i++) {
+        const bx = innerStart + i * step;
+        // Skip balusters that coincide with an intermediate structural post
+        if (postXs.some((px) => Math.abs(bx - px) < postSize * 0.85)) continue;
+        const bar = new THREE.Mesh(
+          new THREE.BoxGeometry(balusterSize, balusterH, balusterSize),
+          this.materialLib.getMaterial('railing')
+        );
+        bar.position.set(bx, balusterCenterY, 0);
+        this._registerMesh(bar, {
+          materialKey: 'railing',
+          criticRole: 'opening',
+          castShadow: true,
+          receiveShadow: false,
+          addSketchEdges: false,
+          hideInCritic: true,
+          floor,
+        });
+        g.add(bar);
+      }
     }
   }
 

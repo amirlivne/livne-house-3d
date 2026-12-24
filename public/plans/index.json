@@ -1,6 +1,13 @@
 {
-  "defaultPlan": "v5-option5",
+  "defaultPlan": "v6-option6",
   "plans": [
+    {
+      "id": "v6-option6",
+      "label": "v6 — Option 6 (22.12.2026 · 2 Floors)",
+      "date": "2026-12-22",
+      "path": "./plans/v6-option6",
+      "notes": "2-floor Option 6: U-shaped 20-step interior stairs, 470cm south roof terrace + vitrina, North Clinic balcony (85cm), East stairs sloped parapet + Clinic porch vertical-bar railing, NW 700x350 workshop/BBQ zone + 12 stepping stones."
+    },
     {
       "id": "v5-option5",
       "label": "v5 — Option 5 (03.12.2026 · 2 Floors)",

@@ -28,6 +28,7 @@ scripts/verify_north_arrow.png
 scripts/verify_furniture_overlay*.png
 scripts/verify_full_parcel_overlay*.png
 scripts/verify_v5_*.png
+scripts/verify_v6_*.png
 scripts/geo/verify_*.png
 
 # Local env files

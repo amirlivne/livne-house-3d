@@ -75,8 +75,16 @@ export class BEVMinimap {
     for (const fm of floors) {
       const lvl = Number(fm.level ?? (fm.id === 'floor2' ? 2 : 1));
       if (Number.isFinite(fm.elevation)) this.floorElevations[lvl] = Number(fm.elevation);
-      if (lvl === 1) f1Url = fm.coloredUrl || fm.cadUrl || f1Url;
-      if (lvl === 2) f2Url = fm.coloredUrl || fm.cadUrl || null;
+      if (lvl === 1) f1Url = fm.coloredUrl || fm.planColoredUrl || fm.cadUrl || fm.planCadUrl || f1Url;
+      if (lvl === 2) {
+        f2Url =
+          fm.coloredUrl ||
+          fm.planColoredUrl ||
+          fm.cadUrl ||
+          fm.planCadUrl ||
+          planData?.meta?.planImage?.cadF2Url ||
+          null;
+      }
     }
 
     this._loadBackgroundImage(1, f1Url, planBasePath);

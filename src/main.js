@@ -43,6 +43,8 @@ const PLAN_ALIASES = {
   option4: 'v1-base-floor1',
   v5: 'v5-option5',
   option5: 'v5-option5',
+  v6: 'v6-option6',
+  option6: 'v6-option6',
 };
 
 class LivneHouseApp {
